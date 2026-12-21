@@ -22,7 +22,8 @@ TONE_RULE = {
 # Urdu script runs about a third longer than English on a slide, so it gets fewer words.
 URDU_DETAIL_RULE = {
     "brief": "Bullets: 2-3 per slide, at most 7 words each. Card and step text: at most 8 words.",
-    "normal": "Bullets: 3-4 per slide, at most 9 words each. Card and step text: at most 10 words.",
+    "normal": "Bullets: 3-4 per slide, at most 9 words each. Card and step text: at most 10 words. "
+              "At most 4 cards or steps on a slide.",
     "detailed": "Bullets: 4-5 per slide, at most 12 words each. Card and step text: at most 12 words.",
 }
 
@@ -32,7 +33,8 @@ NO_SOURCE_RULE = ("There is no source document. Do not invent real statistics, s
                   "language) and leave chart.source empty. On a team slide use roles only, with the name "
                   "written as [Name].")
 
-TITLE_RULE = "Slide titles: at most 10 words (Urdu at most 9). The first slide's title is the deck title."
+TITLE_RULE = ("Slide titles: at most 10 words (Urdu at most 9), also in Roman Urdu. The first slide's title is the "
+              "deck title. A subtitle is one short line of at most 14 words.")
 
 DETAIL_RULE = {
     "brief": "Bullets: 2-3 per slide, at most 8 words each.",

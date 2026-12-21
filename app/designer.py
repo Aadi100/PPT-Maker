@@ -135,6 +135,16 @@ def fix_slide(s: Slide) -> list[Slide]:
         s.layout = "bullets"
         if not s.bullets and s.subtitle:
             s.bullets = [s.subtitle]
+    if s.subtitle and s.layout in ("title", "closing", "section", "statement") and len(s.subtitle.split()) > 24:
+        words = s.subtitle.split()
+        s.notes = (s.notes + " " + s.subtitle).strip() if s.subtitle not in s.notes else s.notes
+        cut = " ".join(words[:18])
+        for mark in ("۔", ". ", "! ", "؟", "? "):     # end at a sentence if one ends early enough
+            i = s.subtitle.find(mark)
+            if 0 < i < len(cut) + 10:
+                cut = s.subtitle[:i + 1].strip()
+                break
+        s.subtitle = cut
     if s.layout in ("icon_grid", "process", "timeline", "team"):
         s.items = s.items[:6]
     if s.layout == "pricing":

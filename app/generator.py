@@ -42,7 +42,17 @@ def make_outline(req: GenerateRequest, provider: Provider) -> tuple[Outline, Usa
                                      points=[str(p)[:200] for p in pts if p][:6] if isinstance(pts, list) else []))
     if not items:
         items = [OutlineItem(title=req.topic or "Presentation", layout="title")]
-    return Outline(title=str(data.get("title") or req.topic or items[0].title)[:200],
+    deck_title = str(data.get("title") or req.topic or items[0].title)[:200]
+    if items[0].layout != "title":          # the plan must open on a cover; keep the slide count asked for
+        items.insert(0, OutlineItem(title=deck_title, layout="title"))
+        if len(items) > req.slides:
+            drop = next((i for i in range(len(items) - 2, 0, -1) if items[i].layout != "closing"), None)
+            if drop:
+                items.pop(drop)
+    for it in items[1:]:                     # an agenda titled like the cover reads as a repeat
+        if it.layout == "agenda" and it.title.strip().lower() == deck_title.strip().lower():
+            it.title = {"ur": "ایجنڈا", "roman_ur": "Aaj ka agenda"}.get(req.language, "Agenda")
+    return Outline(title=deck_title,
                    subtitle=str(data.get("subtitle") or "")[:300], language=req.language, slides=items), usage
 
 

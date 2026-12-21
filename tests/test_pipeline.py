@@ -353,3 +353,21 @@ def test_prompts_ask_for_example_figures_and_short_urdu_text():
     assert "example values" in p and "at most 9 words" in p
     p2 = prompts.slides_prompt(ol, [0], "en", "professional", "normal", "a real document", "")
     assert "example values" not in p2 and "at most 12 words" in p2
+
+
+def test_outline_without_cover_gets_one_and_keeps_count(settings, monkeypatch):
+    p = MockProvider(settings)
+    plan = {"title": "Rooftop Solar", "slides": [{"title": "Rooftop Solar", "layout": "agenda", "points": ["a"]},
+            {"title": "Stats", "layout": "stats", "points": ["b"]}, {"title": "More", "layout": "bullets", "points": ["c"]},
+            {"title": "Thanks", "layout": "closing", "points": []}]}
+    monkeypatch.setattr(p, "json", lambda *a, **k: (plan, llm.Usage()))
+    ol, _ = make_outline(GenerateRequest(topic="x", slides=4), p)
+    assert [s.layout for s in ol.slides] == ["title", "agenda", "stats", "closing"]
+    assert ol.slides[1].title == "Agenda"
+
+
+def test_long_closing_subtitle_moves_to_notes():
+    d = normalize(Deck(title="t", slides=[Slide(layout="title", title="t"), Slide(layout="bullets", title="b", bullets=["x"]),
+                  Slide(layout="closing", title="Go", subtitle="Step one is this. " + "word " * 40)]))
+    last = d.slides[-1]
+    assert last.subtitle == "Step one is this." and "word word" in last.notes
