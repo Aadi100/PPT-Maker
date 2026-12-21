@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presentation · Radixyn Slides</title>
+<meta name="robots" content="noindex">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script>(function(){var t=localStorage.getItem("rs-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script>
+<style>
+.viewer{max-width:1120px;margin:0 auto;padding:var(--s-8) var(--s-6) var(--s-12)}
+.v-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s-4);flex-wrap:wrap;margin-bottom:var(--s-5)}
+.v-head h1{font-size:var(--t-2xl)}
+.v-stage{position:relative}
+.v-stage .canvas{max-width:none}
+.v-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:color-mix(in srgb,var(--surface) 90%,transparent);display:grid;place-items:center;cursor:pointer;box-shadow:var(--sh-2);color:var(--text)}
+.v-nav:hover{background:var(--surface)}.v-nav[disabled]{opacity:0;pointer-events:none}
+.v-prev{inset-inline-start:-22px}.v-next{inset-inline-end:-22px}
+.v-bar{display:flex;align-items:center;gap:var(--s-3);margin-top:var(--s-4);flex-wrap:wrap}
+.v-bar .spacer{flex:1}
+.v-strip{display:flex;gap:var(--s-3);overflow-x:auto;padding:var(--s-4) 2px var(--s-2)}
+.v-strip button{flex:none;width:150px;border:0;padding:0;background:none;cursor:pointer;border-radius:6px}
+.v-strip img{width:100%;aspect-ratio:16/9;display:block;border-radius:6px;box-shadow:0 0 0 1px var(--border)}
+.v-strip button[aria-current=true] img{box-shadow:0 0 0 2px var(--brand-500)}
+.v-notes{margin-top:var(--s-4);padding:var(--s-4) var(--s-5);white-space:pre-wrap}
+.made{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4);margin-top:var(--s-8);padding:var(--s-5) var(--s-6);flex-wrap:wrap}
+@media (max-width:860px){.v-prev{inset-inline-start:6px}.v-next{inset-inline-end:6px}.viewer{padding:var(--s-5) var(--s-3) var(--s-10)}}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="/" aria-label="Radixyn Slides"><span class="brand-mark"><svg class="icon"><use href="/icons.svg#i-presentation"/></svg></span><span class="brand-text" data-no-i18n>Radixyn <small>Slides</small></span></a>
+  <div class="spacer"></div>
+  <a class="btn btn-primary btn-sm" href="/"><svg class="icon icon-sm"><use href="/icons.svg#i-sparkles"/></svg>Make your own</a>
+</header>
+<main class="viewer" id="viewer">
+  <div class="v-head"><div><span class="badge badge-brand">Shared presentation</span><h1 id="vTitle" dir="auto" style="margin-top:10px">Loading…</h1></div></div>
+  <div class="v-stage">
+    <div class="canvas"><img id="vImg" alt=""></div>
+    <button class="v-nav v-prev" id="vPrev" aria-label="Previous slide"><svg class="icon"><use href="/icons.svg#i-chevron-left"/></svg></button>
+    <button class="v-nav v-next" id="vNext" aria-label="Next slide"><svg class="icon"><use href="/icons.svg#i-chevron-right"/></svg></button>
+  </div>
+  <div class="v-bar">
+    <span class="badge" id="vCount"></span>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost btn-sm" id="vNotesBtn"><svg class="icon icon-sm"><use href="/icons.svg#i-message-square-text"/></svg>Speaker notes</button>
+    <a class="btn btn-secondary btn-sm hidden" id="vDl"><svg class="icon icon-sm"><use href="/icons.svg#i-download"/></svg>Download PowerPoint</a>
+    <button class="btn btn-primary btn-sm" id="vPresent"><svg class="icon icon-sm"><use href="/icons.svg#i-play"/></svg>Present</button>
+  </div>
+  <div class="card v-notes hidden" id="vNotes" dir="auto"></div>
+  <div class="v-strip" id="vStrip" aria-label="All slides"></div>
+  <div class="card made"><div><b>Made with Radixyn Slides</b><p class="small muted">Turn a topic or a PDF into an editable PowerPoint in English, Urdu or Roman Urdu.</p></div><a class="btn btn-secondary" href="/">Try it free</a></div>
+</main>
+<script src="/i18n.js"></script>
+<script>
+let painted = false;
+"use strict";
+const $ = (s) => document.querySelector(s);
+const token = location.pathname.split("/").filter(Boolean).pop();
+let info = null, i = 0, notesOn = false;
+const url = (n) => `/api/share/${encodeURIComponent(token)}/slide/${n}.png?v=${info.rev}`;
+function paint() {
+  $("#vImg").src = url(i + 1); $("#vImg").alt = tr("Slide {n} of {m}", { n: i + 1, m: info.slides });
+  $("#vCount").textContent = tr("Slide {n} of {m}", { n: i + 1, m: info.slides });
+  $("#vPrev").disabled = i === 0; $("#vNext").disabled = i === info.slides - 1;
+  $("#vNotes").textContent = info.notes[i] || "No notes on this slide.";
+  [...$("#vStrip").children].forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  if (painted) $("#vStrip").children[i]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  painted = true;
+}
+const go = (k) => { i = Math.max(0, Math.min(info.slides - 1, k)); paint(); };
+$("#vPrev").onclick = () => go(i - 1); $("#vNext").onclick = () => go(i + 1);
+$("#vNotesBtn").onclick = () => { notesOn = !notesOn; $("#vNotes").classList.toggle("hidden", !notesOn); };
+document.addEventListener("keydown", (e) => { if (!info || document.querySelector(".present")) return; if (["ArrowRight", "PageDown"].includes(e.key)) go(i + 1); if (["ArrowLeft", "PageUp"].includes(e.key)) go(i - 1); });
+$("#vPresent").onclick = () => {
+  const ov = document.createElement("div"); ov.className = "present"; ov.tabIndex = 0; ov.innerHTML = `<img alt="">`;
+  const p = () => (ov.firstChild.src = url(i + 1));
+  const close = () => { ov.remove(); document.fullscreenElement && document.exitFullscreen(); paint(); };
+  ov.onclick = (e) => { if (e.clientX < innerWidth / 3) i = Math.max(0, i - 1); else i = Math.min(info.slides - 1, i + 1); p(); };
+  ov.onkeydown = (e) => { if (e.key === "Escape") close(); if (["ArrowRight", " ", "PageDown"].includes(e.key)) { i = Math.min(info.slides - 1, i + 1); p(); } if (["ArrowLeft", "PageUp"].includes(e.key)) { i = Math.max(0, i - 1); p(); } };
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && ov.isConnected) close(); }, { once: true });
+  document.body.append(ov); p(); ov.focus(); ov.requestFullscreen?.().catch(() => {});
+};
+(async () => {
+  const r = await fetch(`/api/share/${encodeURIComponent(token)}`);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { $("#viewer").innerHTML = `<div class="empty" style="margin-top:48px"><div class="em-icon"><svg class="icon icon-lg"><use href="/icons.svg#i-presentation"/></svg></div><h3>This link isn't available</h3><p>${(d.error || "It may have been turned off by its owner.").replace(/</g, "&lt;")}</p><a class="btn btn-primary" href="/">Make your own presentation</a></div>`; return; }
+  info = d; document.title = `${d.title} · Radixyn Slides`; $("#vTitle").textContent = d.title;
+  if (d.allow_download) { $("#vDl").classList.remove("hidden"); $("#vDl").href = `/api/share/${encodeURIComponent(token)}/download.pptx`; }
+  if (!d.previews) { $(".v-stage").innerHTML = `<div class="card card-pad">Slide pictures aren't available on this server.${d.allow_download ? " You can download the PowerPoint file instead." : ""}</div>`; $("#vPresent").classList.add("hidden"); }
+  if (d.previews) for (let k = 0; k < d.slides; k++) { const b = document.createElement("button"); b.setAttribute("aria-label", tr("Slide {n} of {m}", { n: k + 1, m: d.slides })); b.innerHTML = `<img loading="lazy" alt="" src="${url(k + 1)}">`; b.onclick = () => go(k); $("#vStrip").append(b); }
+  if (d.previews) paint(); else { $("#vCount").textContent = tr("{n} slides", { n: d.slides }); $("#vNotesBtn").classList.add("hidden"); }
+})();
+</script>
+</body>
+</html>

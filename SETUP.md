@@ -1,0 +1,118 @@
+# Setting up Radixyn Slides on your server
+
+Written for Ubuntu 22.04 or 24.04 with 12 GB RAM and no GPU. Everything runs on the CPU.
+Commands with `sudo` change the server, so read each one before you run it.
+
+## 1. Install system packages
+```bash
+sudo apt update
+sudo apt install -y python3-venv python3-pip poppler-utils fonts-crosextra-carlito \
+     fonts-crosextra-caladea fonts-liberation fontconfig libcairo2 unzip
+sudo apt install -y --no-install-recommends libreoffice-impress
+```
+- LibreOffice makes the PDFs and exact previews (about 300 to 500 MB of RAM while converting).
+  `--no-install-recommends` skips the desktop extras you don't need on a server.
+- Carlito and Caladea have the same letter widths as Calibri and Cambria, so PDFs match PowerPoint.
+
+## 2. Put the app in place
+```bash
+sudo useradd --system --create-home --shell /usr/sbin/nologin radixyn
+sudo mkdir -p /opt/radixyn-slides /var/lib/radixyn-slides
+sudo git clone https://github.com/Aadi100/PPT-Maker /opt/radixyn-slides   # or: sudo unzip radixyn-slides-v11.zip -d /opt/
+sudo chown -R radixyn:radixyn /opt/radixyn-slides /var/lib/radixyn-slides
+cd /opt/radixyn-slides
+sudo -u radixyn python3 -m venv .venv
+sudo -u radixyn .venv/bin/pip install -r requirements.txt
+sudo bash scripts/setup_fonts.sh                 # Urdu fonts + font-name mapping for PDFs
+fc-match "Urdu Typesetting"                      # should print Noto Nastaliq Urdu
+```
+
+## 3. Settings
+```bash
+sudo -u radixyn cp .env.example .env
+sudo -u radixyn nano .env
+```
+Fill in at least `RS_BASE_URL`, `RS_ADMIN_TOKEN`, `RS_DATA_DIR=/var/lib/radixyn-slides`, and the two shared
+settings `RADIXYN_ACCOUNTS_DB` and `RADIXYN_SECRET`. Use the same two values in the summarizer and the
+WhatsApp assistant, so one Radixyn account works in all of them:
+```bash
+sudo mkdir -p /srv/radixyn && sudo chown radixyn:radixyn /srv/radixyn   # shared accounts database lives here
+```
+If the tools run as different system users, give them one shared group with write access to `/srv/radixyn`.
+
+**AI key.** Leave `RS_AI_PROVIDER=mock` to try the app with no key (the text is a rough demo).
+For real decks, get a Gemini API key in Google AI Studio and set `RS_AI_PROVIDER=gemini` and `GEMINI_API_KEY`.
+Google's free tier may use what is sent for training; turn on billing for the key if your users upload
+private documents. Any OpenAI-compatible service also works (`RS_AI_PROVIDER=openai`).
+
+## 4. Start it
+```bash
+sudo cp deploy/radixyn-slides.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now radixyn-slides
+curl -s http://127.0.0.1:8080/api/health
+```
+Keep `--workers 1`: limits and the job queue live in that one process. Two decks are built at the same time
+(`RS_MAX_PARALLEL_JOBS`); more wait in line.
+
+## 5. Web address and HTTPS
+Point a subdomain such as `slides.radixyn.com` at the server, then:
+```bash
+sudo apt install -y nginx certbot python3-certbot-nginx
+sudo cp deploy/nginx-radixyn-slides.conf /etc/nginx/sites-available/radixyn-slides
+sudo ln -s /etc/nginx/sites-available/radixyn-slides /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d slides.radixyn.com
+```
+The app trusts `X-Forwarded-For` for the guest limit, so keep it behind nginx (port 8080 stays local).
+
+## 6. Payments (shared by all Radixyn tools)
+Plans are `free`, `pro` ($5) and `max` ($12) in every Radixyn tool, and one payment unlocks all of them.
+Only one tool needs to receive the payment webhooks, because they write to the shared accounts database.
+If the summarizer already receives them, skip the webhook steps here and only add the client token and prices.
+
+**Paddle** (cards, Paddle handles tax as merchant of record):
+1. In Paddle, create a product "Radixyn" with two monthly prices, Pro and Max. Put their `pri_...` IDs in
+   `RADIXYN_PADDLE_PRICE_PRO` and `RADIXYN_PADDLE_PRICE_MAX`.
+2. Developer tools > Authentication: create a client-side token, put it in `RADIXYN_PADDLE_CLIENT_TOKEN`.
+3. Developer tools > Notifications: add a destination `https://slides.radixyn.com/billing/paddle` with the
+   subscription events (created, activated, updated, canceled, paused, resumed) and transaction.completed.
+   Copy its secret key to `RADIXYN_PADDLE_WEBHOOK_SECRET`.
+4. Add your domain to Paddle's approved website list, test with `RADIXYN_PADDLE_ENV=sandbox`, then switch to
+   `production` with production IDs. Restart: `sudo systemctl restart radixyn-slides`.
+
+**Gumroad** (optional): make Pro and Max membership products. Put their product IDs in
+`RADIXYN_GUMROAD_PRODUCT_PRO` / `_MAX` and their pages in `RADIXYN_GUMROAD_URL_PRO` / `_MAX`. Set
+`RADIXYN_GUMROAD_SECRET` to a long random string, and in Gumroad > Settings > Advanced set the Ping URL to
+`https://slides.radixyn.com/billing/gumroad/<that secret>`. Buyers who use the same email as their Radixyn
+account get the plan straight away; buyers who pay first get it when they sign up with that email.
+
+**By hand** (for bank transfer, JazzCash or Easypaisa buyers):
+```bash
+curl -X POST https://slides.radixyn.com/api/admin/plan -H "Authorization: Bearer $RS_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" -d '{"email": "buyer@example.com", "plan": "pro", "days": 31}'
+```
+Numbers for the month: `curl https://slides.radixyn.com/api/admin/stats -H "Authorization: Bearer $RS_ADMIN_TOKEN"`
+
+## 7. Backups and upkeep
+- Back up `/var/lib/radixyn-slides` (decks) and `/srv/radixyn/accounts.db` (every account and plan) daily.
+- Old decks and uploaded files are kept until users delete them. To clear uploads older than 30 days:
+  `find /var/lib/radixyn-slides/sources -mtime +30 -delete`
+- Logs: `journalctl -u radixyn-slides -f`
+
+## 8. Check it end to end
+Open the site, make a deck from a topic, change one slide, download the PowerPoint and the PDF, and open the
+.pptx in PowerPoint or Google Slides. Then make an Urdu deck and check the text runs right to left.
+
+## 9. Check the AI's slides with your key (optional, under $0.10)
+Once `RS_AI_PROVIDER=gemini` and `GEMINI_API_KEY` are in `.env`, run this once from the app folder:
+
+```
+cd /opt/radixyn-slides
+sudo -u radixyn .venv/bin/python scripts/ai_quality_check.py
+```
+
+It makes 20 small test decks (English, Urdu, Roman Urdu, from topics, a document and templates, no photos) and
+stops early if the AI cost passes $0.10 (change with `--max-cost`). It prints where the report is, usually
+the `reports/ai-quality-<date>/` folder inside the data folder. Open `report.md` to read it, and send back `report.json` so the prompts can be
+tuned. The report holds no keys. The test decks are in the same folder as `.pptx` files.

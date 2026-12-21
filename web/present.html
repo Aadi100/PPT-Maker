@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Audience · Radixyn Slides</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#c9cbe0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;cursor:none}
+body.cursor{cursor:default}
+.stage{position:fixed;inset:0;display:grid;place-items:center}
+img{max-width:100vw;max-height:100vh;aspect-ratio:16/9;object-fit:contain;display:block}
+.msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+.msg b{display:block;color:#fff;font-size:20px;margin-bottom:6px}
+.hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:rgb(40 40 55/.8);font-size:13px;transition:opacity .4s}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="stage"><img id="slide" alt="" class="hidden"></div>
+<div class="msg" id="wait"><div><b id="waitTitle">Waiting for the presenter</b><span id="waitText">Keep the presenter view open in the other window.</span></div></div>
+<div class="hint" id="hint">Press F for full screen. Drag this window to the projector first.</div>
+<script src="/i18n.js"></script>
+<script>
+"use strict";
+const deck = new URLSearchParams(location.search).get("d") || "";
+const img = document.getElementById("slide"), wait = document.getElementById("wait"), hint = document.getElementById("hint");
+document.title = tr("Audience") + " · Radixyn Slides";
+const chan = "BroadcastChannel" in window && /^[a-f0-9]{6,40}$/.test(deck) ? new BroadcastChannel("rs-present-" + deck) : null;
+function show(m) {
+  if (m.type === "end") { img.classList.add("hidden"); wait.classList.remove("hidden"); document.getElementById("waitTitle").textContent = tr("The presentation has ended"); document.getElementById("waitText").textContent = tr("You can close this window."); return; }
+  if (m.type !== "show") return;
+  wait.classList.add("hidden");
+  if (m.blank || !m.url || !m.url.startsWith("/api/decks/" + deck + "/preview/")) { img.classList.add("hidden"); return; }
+  img.src = m.url; img.classList.remove("hidden");
+}
+if (chan) { chan.onmessage = (e) => show(e.data || {}); chan.postMessage({ type: "hello" }); }
+else { document.getElementById("waitText").textContent = tr("This browser can't link the two windows. Use Present in the editor instead."); }
+document.addEventListener("keydown", (e) => {
+  if (e.key === "f" || e.key === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+  else if (chan && ["ArrowRight", " ", "PageDown", "Enter"].includes(e.key)) chan.postMessage({ type: "next" });
+  else if (chan && ["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) chan.postMessage({ type: "prev" });
+});
+document.addEventListener("click", () => chan && chan.postMessage({ type: "next" }));
+let t; document.addEventListener("mousemove", () => { document.body.classList.add("cursor"); clearTimeout(t); t = setTimeout(() => document.body.classList.remove("cursor"), 1500); });
+setTimeout(() => { hint.style.opacity = 0; }, 6000);
+</script>
+</body>
+</html>

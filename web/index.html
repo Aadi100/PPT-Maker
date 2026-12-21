@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radixyn Slides · AI presentations you can edit in PowerPoint</title>
+<meta name="description" content="Turn a topic, PDF or Word file into a real, editable PowerPoint deck in English, Urdu or Roman Urdu.">
+<meta name="theme-color" content="#2f3c9e">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script>(function(){var t=localStorage.getItem("rs-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script>
+</head>
+<body>
+
+<header class="appbar">
+  <a class="brand" href="/" data-go="create" aria-label="Radixyn Slides">
+    <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-presentation"/></svg></span>
+    <span class="brand-text" data-no-i18n>Radixyn <small>Slides</small></span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <button class="nav-item" data-go="create"><svg class="icon"><use href="/icons.svg#i-sparkles"/></svg><span>Create</span></button>
+    <button class="nav-item" data-go="decks"><svg class="icon"><use href="/icons.svg#i-folder-open"/></svg><span>My decks</span></button>
+    <button class="nav-item" data-go="pricing"><svg class="icon"><use href="/icons.svg#i-crown"/></svg><span>Pricing</span></button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="plan-pill" id="planPill" data-go="account" title="Your plan and usage">
+    <span id="planName">Free</span><span class="meter"><i id="planMeter" style="width:0"></i></span>
+  </button>
+  <button class="btn btn-ghost btn-sm lang-btn" id="langBtn" data-no-i18n aria-label="Switch language / زبان بدلیں"><svg class="icon icon-sm"><use href="/icons.svg#i-languages"/></svg><span id="langLabel">اردو</span></button>
+  <button class="btn btn-ghost btn-icon btn-sm" id="themeBtn" aria-label="Switch light or dark mode"><svg class="icon"><use href="/icons.svg#i-moon"/></svg></button>
+  <button class="btn btn-secondary btn-sm" id="authBtn"><svg class="icon icon-sm"><use href="/icons.svg#i-log-in"/></svg><span>Log in</span></button>
+</header>
+
+<main>
+<!-- ============ CREATE ============ -->
+<section id="v-create" class="view page" aria-labelledby="h-create">
+  <div class="create">
+    <div class="c-intro">
+      <div class="hero">
+        <h1 id="h-create">Presentations that open <em>perfectly</em> in PowerPoint</h1>
+        <p>Describe your topic or drop in a PDF, Word or PowerPoint file. You get a real, editable deck with speaker notes, in English, اردو or Roman Urdu.</p>
+      </div>
+
+      <div class="card composer">
+        <label for="topic" class="sr-only">What is your presentation about?</label>
+        <textarea id="topic" rows="3" maxlength="200000" placeholder="What is your presentation about? For example: A pitch for a home bakery in Lahore, for small investors"></textarea>
+        <div class="composer-bar">
+          <input type="file" id="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden>
+          <button class="btn btn-ghost btn-sm" id="btnFile"><svg class="icon icon-sm"><use href="/icons.svg#i-file-up"/></svg>Upload a file</button>
+          <span id="fileChip" class="file-chip hidden"><svg class="icon icon-sm"><use href="/icons.svg#i-file-text"/></svg><span id="fileName"></span><button id="fileClear" aria-label="Remove file"><svg class="icon icon-sm"><use href="/icons.svg#i-x"/></svg></button></span>
+          <div class="spacer"></div>
+          <span class="xs subtle" id="charCount"></span>
+        </div>
+      </div>
+      <div class="ideas" id="ideas"><span class="xs subtle">Try</span></div>
+      <div class="tpl-block" id="tplBlock">
+        <div class="tpl-head"><span class="label" id="l-tpl">Start from a template</span><span class="xs subtle">A proven slide order for common decks. The AI writes it for your topic.</span></div>
+        <div class="tpl-row" id="tplRow" role="group" aria-labelledby="l-tpl"></div>
+      </div>
+    </div>
+
+      <div class="card card-pad c-settings">
+        <div class="settings">
+          <div class="field"><span class="label" id="l-slides">Slides</span>
+            <div class="stepper" role="group" aria-labelledby="l-slides"><button id="slMinus" aria-label="Fewer slides">−</button><output id="slides">8</output><button id="slPlus" aria-label="More slides">+</button></div>
+            <span class="hint" id="slidesHint"></span></div>
+          <div class="field"><span class="label" id="l-lang">Language</span>
+            <div class="seg" role="group" aria-labelledby="l-lang" id="language" data-value="en">
+              <button aria-pressed="true" data-v="en">English</button><button aria-pressed="false" data-v="ur" class="ur" style="line-height:1">اردو</button><button aria-pressed="false" data-v="roman_ur">Roman Urdu</button></div></div>
+          <div class="field"><label class="label" for="tone">Tone</label>
+            <select class="select" id="tone"><option value="professional">Professional</option><option value="friendly">Friendly</option><option value="academic">Academic</option><option value="persuasive">Persuasive (pitch)</option><option value="simple">Simple (for students)</option></select></div>
+          <div class="field"><span class="label" id="l-detail">Text per slide</span>
+            <div class="seg" role="group" aria-labelledby="l-detail" id="detail" data-value="normal">
+              <button aria-pressed="false" data-v="brief">Brief</button><button aria-pressed="true" data-v="normal">Normal</button><button aria-pressed="false" data-v="detailed">Detailed</button></div></div>
+          <div class="field full"><label class="label" for="audience">Audience <span class="subtle">(optional)</span></label>
+            <input class="input" id="audience" maxlength="200" placeholder="Investors, class 10 students, shop owners…"></div>
+          <label class="switch full"><input type="checkbox" id="images" checked><span><b class="small">Photos and icons</b><br><span class="hint">Free-to-use photos with credits, and matching icons</span></span></label>
+        </div>
+        <div class="cta-bar">
+          <div class="usage-line" id="usageLine"></div>
+          <div class="spacer"></div>
+          <button class="btn btn-secondary" id="btnOutline"><svg class="icon icon-sm"><use href="/icons.svg#i-list-ordered"/></svg>Review outline first</button>
+          <button class="btn btn-primary" id="btnMake"><svg class="icon icon-sm"><use href="/icons.svg#i-sparkles"/></svg>Generate deck</button>
+        </div>
+      </div>
+
+    <aside class="theme-panel c-theme card card-pad" aria-labelledby="h-theme">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 id="h-theme" class="label" style="font-size:15px">Theme</h2><span class="xs subtle" id="themeName"></span></div>
+      <div class="theme-preview" style="margin-top:12px"><img id="thPrev1" alt="Cover slide in the chosen theme"><div class="row2"><img id="thPrev2" alt="Content slide in the chosen theme"><div class="xs subtle" style="align-self:center">Every slide is real PowerPoint: text, charts and tables you can edit.</div></div></div>
+      <div class="theme-grid" id="themes" role="group" aria-label="Themes"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ OUTLINE ============ -->
+<section id="v-outline" class="view page hidden" aria-labelledby="h-outline">
+  <div class="page-head"><div><button class="btn btn-ghost btn-sm" data-go="create" style="margin-inline-start:-10px"><svg class="icon icon-sm"><use href="/icons.svg#i-chevron-left"/></svg>Back</button>
+    <h1 id="h-outline" style="margin-top:8px">Review your outline</h1><p class="muted">Rename, reorder, change layouts or remove slides. The AI writes the slides from this plan.</p></div></div>
+  <div class="outline-wrap">
+    <div>
+      <div class="field" style="margin-bottom:16px"><label class="label" for="olTitle">Deck title</label><input class="input" id="olTitle" style="height:44px;font-size:17px;font-weight:600"></div>
+      <ol class="ol-list" id="olList"></ol>
+      <button class="film-add" id="olAdd" style="margin:12px 0 0;width:100%;height:40px"><svg class="icon icon-sm"><use href="/icons.svg#i-plus"/></svg>Add a slide</button>
+    </div>
+    <aside class="summary card card-pad">
+      <h2 class="label" style="font-size:15px">Summary</h2>
+      <dl><dt>Slides</dt><dd id="sumSlides"></dd><dt>Language</dt><dd id="sumLang"></dd><dt>Tone</dt><dd id="sumTone"></dd><dt>Theme</dt><dd id="sumTheme"></dd></dl>
+      <button class="btn btn-primary btn-lg" id="olMake" style="width:100%"><svg class="icon"><use href="/icons.svg#i-wand-sparkles"/></svg>Write the slides</button>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ PROGRESS ============ -->
+<section id="v-progress" class="view page hidden" aria-live="polite">
+  <div class="card card-pad progress-card">
+    <span class="badge badge-brand"><svg class="icon icon-sm spin"><use href="/icons.svg#i-loader-circle"/></svg>Working</span>
+    <h2 id="progTitle" style="margin-top:12px">Making your deck</h2>
+    <p class="muted" id="progMsg">Starting…</p>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progBarWrap"><i id="progBar"></i></div>
+    <ol class="steps" id="progSteps"></ol>
+  </div>
+</section>
+
+<!-- ============ EDITOR ============ -->
+<section id="v-editor" class="view hidden" aria-label="Deck editor">
+  <div class="editor-shell">
+    <div class="ed-bar">
+      <button class="btn btn-ghost btn-icon btn-sm" data-go="decks" aria-label="Back to my decks"><svg class="icon"><use href="/icons.svg#i-chevron-left"/></svg></button>
+      <input class="ed-title" id="deckTitle" aria-label="Deck title">
+      <span class="save-state" id="saveState" aria-live="polite"></span>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost btn-icon btn-sm hide-sm" id="undoBtn" aria-label="Undo" title="Undo (Ctrl+Z)"><svg class="icon"><use href="/icons.svg#i-undo-2"/></svg></button>
+      <button class="btn btn-ghost btn-icon btn-sm hide-sm" id="redoBtn" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><svg class="icon"><use href="/icons.svg#i-redo-2"/></svg></button>
+      <span class="sep hide-sm"></span>
+      <label class="sr-only" for="edTheme">Theme</label><select class="select" id="edTheme"></select>
+      <button class="btn btn-ghost btn-sm" id="histBtn" title="Version history"><svg class="icon icon-sm"><use href="/icons.svg#i-clock"/></svg><span class="hide-sm">History</span></button>
+      <button class="btn btn-secondary btn-sm" id="shareBtn"><svg class="icon icon-sm"><use href="/icons.svg#i-globe"/></svg><span class="hide-sm">Share</span></button>
+      <span class="btn-split"><button class="btn btn-secondary btn-sm" id="presentBtn"><svg class="icon icon-sm"><use href="/icons.svg#i-play"/></svg>Present</button><button class="btn btn-secondary btn-sm btn-icon" id="presenterBtn" aria-label="Presenter view: your notes, a timer and the next slide" title="Presenter view: your notes, a timer and the next slide"><svg class="icon icon-sm"><use href="/icons.svg#i-notebook-text"/></svg></button></span>
+      <div style="position:relative">
+        <button class="btn btn-primary btn-sm" id="dlBtn" aria-haspopup="menu" aria-expanded="false"><svg class="icon icon-sm"><use href="/icons.svg#i-download"/></svg>Download<svg class="icon icon-sm"><use href="/icons.svg#i-chevron-down"/></svg></button>
+        <div class="menu hidden" id="dlMenu" role="menu" style="inset-inline-end:0;top:40px">
+          <a role="menuitem" id="dlPptx"><svg class="icon"><use href="/icons.svg#i-presentation"/></svg>PowerPoint (.pptx)</a>
+          <a role="menuitem" id="dlPdf"><svg class="icon"><use href="/icons.svg#i-file-text"/></svg>PDF</a>
+          <span class="subtle">PowerPoint files also open in Google Slides and Keynote.</span>
+        </div>
+      </div>
+    </div>
+    <div class="ed-main">
+      <nav class="film" id="film" aria-label="Slides"></nav>
+      <div class="stage">
+        <div class="slide-tools">
+          <span class="badge" id="slideBadge"></span>
+          <div class="spacer"></div>
+          <button class="btn btn-ghost btn-icon btn-sm" id="sUp" aria-label="Move slide up" title="Move up"><svg class="icon"><use href="/icons.svg#i-arrow-up"/></svg></button>
+          <button class="btn btn-ghost btn-icon btn-sm" id="sDown" aria-label="Move slide down" title="Move down"><svg class="icon"><use href="/icons.svg#i-arrow-down"/></svg></button>
+          <button class="btn btn-ghost btn-icon btn-sm" id="sDup" aria-label="Duplicate slide" title="Duplicate"><svg class="icon"><use href="/icons.svg#i-copy"/></svg></button>
+          <button class="btn btn-danger btn-icon btn-sm" id="sDel" aria-label="Delete slide" title="Delete"><svg class="icon"><use href="/icons.svg#i-trash"/></svg></button>
+        </div>
+        <div class="canvas" id="canvas"><img id="canvasImg" alt=""><div class="veil hidden" id="veil"><svg class="icon icon-sm spin"><use href="/icons.svg#i-loader-circle"/></svg>Updating preview</div></div>
+        <div class="notes field"><label class="label" for="notes"><svg class="icon icon-sm" style="color:var(--text-3)"><use href="/icons.svg#i-message-square-text"/></svg> Speaker notes</label><textarea class="textarea" id="notes" rows="4" placeholder="What you'll say on this slide"></textarea></div>
+      </div>
+      <aside class="inspector" aria-label="Slide settings">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="true" data-tab="content"><svg class="icon icon-sm"><use href="/icons.svg#i-pencil"/></svg>Edit</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="ai"><svg class="icon icon-sm"><use href="/icons.svg#i-wand-sparkles"/></svg>AI</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="picture"><svg class="icon icon-sm"><use href="/icons.svg#i-image"/></svg>Picture</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="check"><svg class="icon icon-sm"><use href="/icons.svg#i-shield-check"/></svg>Check</button>
+        </div>
+        <div class="panel" data-panel="content">
+          <div class="field"><label class="label" for="layout">Layout</label><select class="select" id="layout"></select></div>
+          <div class="field"><label class="label" for="sTitle">Title</label><input class="input" id="sTitle"></div>
+          <div id="fields" class="panel-group"></div>
+        </div>
+        <div class="panel hidden" data-panel="ai">
+          <div class="panel-group"><span class="section-title">Change this slide</span><div class="ai-chips" id="aiChips"></div>
+            <div class="input-row"><input class="input" id="aiInstr" placeholder="Or type your own instruction"><button class="btn btn-primary btn-icon" id="aiGo" aria-label="Apply"><svg class="icon"><use href="/icons.svg#i-wand-sparkles"/></svg></button></div></div>
+          <div class="divider" style="margin:0"></div>
+          <div class="panel-group"><span class="section-title">Add a slide after this one</span>
+            <div class="input-row"><input class="input" id="insReq" placeholder="What should it cover?"><button class="btn btn-secondary btn-icon" id="insGo" aria-label="Add slide"><svg class="icon"><use href="/icons.svg#i-plus"/></svg></button></div></div>
+          <div class="divider" style="margin:0"></div>
+          <div class="panel-group"><span class="section-title">Copy the deck in another language</span>
+            <div class="input-row"><select class="select" id="trLang"><option value="en">English</option><option value="ur">اردو (Urdu)</option><option value="roman_ur">Roman Urdu</option></select><button class="btn btn-secondary" id="trGo"><svg class="icon icon-sm"><use href="/icons.svg#i-languages"/></svg>Copy</button></div>
+            <span class="hint">Layouts, photos and chart numbers stay the same. Uses one deck from your month.</span></div>
+        </div>
+        <div class="panel hidden" data-panel="picture">
+          <div class="panel-group"><span class="section-title">Free-to-use photos</span>
+            <div class="input-row"><input class="input" id="imgQuery" placeholder="Search, e.g. rooftop solar"><button class="btn btn-secondary btn-icon" id="imgGo" aria-label="Search photos"><svg class="icon"><use href="/icons.svg#i-search"/></svg></button></div>
+            <span class="hint">Only photos that allow business use: CC0, public domain and CC BY (credited for you).</span></div>
+          <div class="panel-group"><span class="section-title">Your own picture</span>
+            <div class="input-row"><input type="file" id="imgUp" accept="image/*" hidden><button class="btn btn-secondary" id="imgUpBtn" style="flex:1"><svg class="icon icon-sm"><use href="/icons.svg#i-upload"/></svg>Upload</button><button class="btn btn-danger" id="imgDel"><svg class="icon icon-sm"><use href="/icons.svg#i-trash"/></svg>Remove</button></div></div>
+          <p class="credit" id="imgCredit"></p>
+        </div>
+        <div class="panel hidden" data-panel="check">
+          <div class="score"><div class="score-ring" id="scoreRing">–</div><div><b id="scoreTitle">Deck check</b><p class="small muted" id="scoreSub">Looks for slides with too much text, small text, empty space or missing notes.</p></div></div>
+          <div id="issues" class="panel-group"></div>
+          <button class="btn btn-secondary btn-sm" id="qGo" style="align-self:flex-start"><svg class="icon icon-sm"><use href="/icons.svg#i-refresh-cw"/></svg>Check again</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DECKS ============ -->
+<section id="v-decks" class="view page hidden" aria-labelledby="h-decks">
+  <div class="page-head"><div><h1 id="h-decks">My decks</h1><p class="muted" id="decksSub"></p></div>
+    <button class="btn btn-primary" data-go="create"><svg class="icon icon-sm"><use href="/icons.svg#i-plus"/></svg>New deck</button></div>
+  <div id="deckGrid" class="deck-grid"></div>
+</section>
+
+<!-- ============ PRICING ============ -->
+<section id="v-pricing" class="view page hidden" aria-labelledby="h-pricing">
+  <div class="page-head" style="justify-content:center;text-align:center"><div><h1 id="h-pricing">One plan for every Radixyn tool</h1>
+    <p class="muted" style="max-width:560px;margin:8px auto 0">Your plan also unlocks the other Radixyn tools on the same account. Cancel any time.</p></div></div>
+  <div class="plans" id="plans"></div>
+  <p class="small subtle" style="text-align:center;margin-top:24px">Prices in US dollars. Paying by bank transfer, JazzCash or Easypaisa? Write to us and we'll turn your plan on by hand.</p>
+</section>
+
+<!-- ============ ACCOUNT ============ -->
+<section id="v-account" class="view page hidden" aria-labelledby="h-account">
+  <div class="page-head"><div><h1 id="h-account">Account</h1><p class="muted" id="accSub"></p></div>
+    <button class="btn btn-secondary" data-go="pricing"><svg class="icon icon-sm"><use href="/icons.svg#i-crown"/></svg>Change plan</button></div>
+  <div class="account">
+    <div class="card card-pad"><h2 class="label" style="font-size:15px;margin-bottom:16px">This month</h2><div id="usageBox"></div></div>
+    <div class="card card-pad" id="brandCard"><h2 class="label" style="font-size:15px">Brand kit <span class="badge">Pro</span></h2>
+      <p class="small muted" style="margin:6px 0 16px">New decks use your colours and logo on top of any theme.</p>
+      <div class="logo-row">
+        <div class="logo-box" id="bLogoBox"><img id="bLogoImg" alt="Your logo" class="hidden"><span id="bLogoEmpty" class="xs subtle">No logo yet</span></div>
+        <div class="logo-actions">
+          <span class="label">Logo</span>
+          <span class="hint">On the cover and in the corner of every slide. A PNG with a see-through background looks best, up to 2 MB.</span>
+          <div class="row" style="gap:8px;margin-top:8px"><input type="file" id="bLogoFile" accept="image/png,image/jpeg,image/webp" hidden>
+            <button class="btn btn-secondary btn-sm" id="bLogoUp"><svg class="icon icon-sm"><use href="/icons.svg#i-upload"/></svg>Upload logo</button>
+            <button class="btn btn-ghost btn-sm hidden" id="bLogoDel"><svg class="icon icon-sm"><use href="/icons.svg#i-trash"/></svg>Remove</button></div>
+        </div>
+      </div>
+      <div class="settings"><div class="field"><label class="label" for="bPrimary">Main colour</label><span class="color-field"><input type="color" id="bPrimary" value="#2f3c9e"><span class="mono" id="bPrimaryHex">#2F3C9E</span></span></div>
+        <div class="field"><label class="label" for="bAccent">Accent colour</label><span class="color-field"><input type="color" id="bAccent" value="#14b8a6"><span class="mono" id="bAccentHex">#14B8A6</span></span></div></div>
+      <button class="btn btn-secondary btn-sm" id="bSave" style="margin-top:16px">Save brand colours</button></div>
+    <div class="card card-pad" id="keysCard" style="grid-column:1/-1"><h2 class="label" style="font-size:15px">API keys <span class="badge">Pro</span></h2>
+      <p class="small muted" style="margin:6px 0 12px">Send <span class="mono">Authorization: Bearer rdx_…</span> to <span class="mono">POST /api/v1/generate</span>. Keys work in every Radixyn tool. <a href="/api/docs" target="_blank" rel="noopener">API reference</a></p>
+      <div id="keyList"></div><div id="keyShow"></div>
+      <div class="input-row" style="margin-top:12px;max-width:460px"><input class="input" id="keyName" placeholder="Key name, e.g. my website"><button class="btn btn-secondary" id="keyNew"><svg class="icon icon-sm"><use href="/icons.svg#i-key-round"/></svg>Create key</button></div></div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">Radixyn Slides · Photos via Openverse (CC0, public domain, CC BY), credited in every deck · Icons by Lucide · <a href="https://radixyn.com" rel="noopener">radixyn.com</a></footer>
+
+<dialog id="authDlg" aria-labelledby="authTitle">
+  <form class="dlg" id="authForm" method="dialog">
+    <div><h2 id="authTitle">Log in</h2><p class="small muted" id="authSub" style="margin-top:4px">One Radixyn account works in every Radixyn tool.</p></div>
+    <div class="seg" role="group" aria-label="Log in or sign up" id="authMode"><button type="button" aria-pressed="true" data-v="login">Log in</button><button type="button" aria-pressed="false" data-v="signup">Create account</button></div>
+    <div class="field"><label class="label" for="aEmail">Email</label><input class="input" id="aEmail" type="email" required autocomplete="email"></div>
+    <div class="field"><label class="label" for="aPass">Password</label><input class="input" id="aPass" type="password" required minlength="8" autocomplete="current-password"><span class="hint">At least 8 characters.</span></div>
+    <p class="err" id="authErr" role="alert"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-ghost" id="authCancel">Cancel</button><button class="btn btn-primary" id="authSubmit">Log in</button></div>
+  </form>
+</dialog>
+<dialog id="histDlg" aria-labelledby="histTitle" class="dlg-wide">
+  <div class="dlg">
+    <div><h2 id="histTitle">Version history</h2><p class="small muted" style="margin-top:4px">A copy is kept when the deck is made, every 10 minutes while you edit, and before the AI or a picture change touches it. The last 30 are kept.</p></div>
+    <div class="hist-list" id="histList"></div>
+    <div style="display:flex;justify-content:flex-end"><button class="btn btn-ghost" id="histClose">Done</button></div>
+  </div>
+</dialog>
+<dialog id="shareDlg" aria-labelledby="shareTitle">
+  <div class="dlg">
+    <div><h2 id="shareTitle">Share this deck</h2><p class="small muted" style="margin-top:4px">Anyone with the link can view the slides in a browser. No account needed.</p></div>
+    <label class="switch"><input type="checkbox" id="shareOn"><span><b class="small">Link sharing</b><br><span class="hint" id="shareState">Off</span></span></label>
+    <div id="shareBox" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+      <div class="input-row"><input class="input mono" id="shareUrl" readonly aria-label="Share link"><button class="btn btn-secondary" id="shareCopy"><svg class="icon icon-sm"><use href="/icons.svg#i-copy"/></svg>Copy</button></div>
+      <label class="switch"><input type="checkbox" id="shareDl"><span><b class="small">Allow downloading the PowerPoint</b><br><span class="hint">Viewers can save their own copy</span></span></label>
+      <span class="hint" id="shareViews"></span>
+    </div>
+    <div style="display:flex;justify-content:flex-end"><button class="btn btn-ghost" id="shareClose">Done</button></div>
+  </div>
+</dialog>
+<div id="userMenu" class="menu hidden" role="menu" style="inset-inline-end:16px;top:56px;position:fixed">
+  <span class="subtle" id="umEmail"></span>
+  <button role="menuitem" data-go="account"><svg class="icon"><use href="/icons.svg#i-settings-2"/></svg>Account</button>
+  <button role="menuitem" data-go="decks"><svg class="icon"><use href="/icons.svg#i-folder-open"/></svg>My decks</button>
+  <button role="menuitem" id="logoutBtn"><svg class="icon"><use href="/icons.svg#i-log-out"/></svg>Log out</button>
+</div>
+<div id="dropOverlay" class="drop-overlay hidden">Drop your file to make slides from it</div>
+<div id="toasts" aria-live="polite"></div>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

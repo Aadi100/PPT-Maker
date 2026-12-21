@@ -1,0 +1,18 @@
+[Unit]
+Description=Radixyn Slides (AI presentation maker)
+After=network.target
+
+[Service]
+User=radixyn
+WorkingDirectory=/opt/radixyn-slides
+EnvironmentFile=/opt/radixyn-slides/.env
+ExecStart=/opt/radixyn-slides/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080 --workers 1 --proxy-headers
+Restart=always
+RestartSec=3
+# LibreOffice and image work stay inside these limits on a 12 GB server
+MemoryMax=4G
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

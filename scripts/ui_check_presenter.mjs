@@ -1,0 +1,53 @@
+// Optional browser check of the presenter view and the audience window.
+// Run (app on port 8080): node scripts/ui_check_presenter.mjs /tmp/ui-present
+import chromium from "@sparticuz/chromium";
+import puppeteer from "puppeteer-core";
+import fs from "fs";
+const out = process.argv[2] || "/tmp/rs/ui9"; fs.mkdirSync(out, { recursive: true });
+const BASE = process.env.BASE_URL || "http://127.0.0.1:8080";
+const browser = await puppeteer.launch({ args: [...chromium.args, "--disable-popup-blocking"], executablePath: await chromium.executablePath(), headless: true });
+const errors = []; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const watch = (pg, tag) => { pg.on("pageerror", (e) => errors.push(tag + ": " + e.message)); pg.on("console", (m) => { if (m.type() === "error") errors.push(tag + " console: " + m.text()); }); };
+const p = await browser.newPage(); watch(p, "main");
+await p.setViewport({ width: 1440, height: 900 });
+await p.goto(BASE + "/", { waitUntil: "networkidle0" });
+await p.type("#topic", "Rainwater harvesting for homes in Karachi");
+await p.click("#btnMake");
+await p.waitForSelector("#v-editor:not(.hidden)", { timeout: 90000 }); await sleep(3500);
+await p.click("#presenterBtn"); await p.waitForSelector(".present.presenter"); await sleep(1500);
+const info = async () => p.evaluate(() => ({ count: document.querySelector(".pv-count")?.textContent, time: document.querySelector("#pvTime")?.textContent, notes: document.querySelector(".pv-notes")?.textContent.slice(0, 60), next: document.querySelector(".pv-next-title")?.textContent }));
+console.log("open:", JSON.stringify(await info()));
+await p.screenshot({ path: `${out}/presenter.png` });
+await p.keyboard.press("ArrowRight"); await sleep(1300);
+console.log("after next:", JSON.stringify(await info()));
+// audience window
+await p.click('[data-a="audience"]');
+const aud = await (await browser.waitForTarget((t) => t.url().includes("present.html"), { timeout: 15000 })).page(); watch(aud, "audience"); await aud.setViewport({ width: 1280, height: 720 });
+await aud.waitForFunction(() => document.readyState === "complete"); await sleep(1500);
+const audSrc = async () => aud.evaluate(() => { const i = document.getElementById("slide"); return i.classList.contains("hidden") ? "hidden" : i.getAttribute("src"); });
+console.log("audience shows:", await audSrc());
+await p.focus(".present"); await p.keyboard.press("ArrowRight"); await sleep(800);
+console.log("audience after next:", await audSrc());
+await aud.keyboard.press("ArrowRight"); await sleep(800);
+console.log("presenter after audience key:", JSON.stringify(await info()));
+await p.focus(".present"); await p.keyboard.press("b"); await sleep(600);
+console.log("blank -> audience:", await audSrc());
+await p.screenshot({ path: `${out}/presenter-blank.png` });
+await p.keyboard.press("b"); await sleep(600);
+await aud.screenshot({ path: `${out}/audience.png` });
+await p.click('[data-a="pause"]'); const t1 = await p.$eval("#pvTime", (e) => e.textContent); await sleep(2200); const t2 = await p.$eval("#pvTime", (e) => e.textContent);
+console.log("paused timer stays:", t1 === t2, t1, t2);
+await p.click('[data-a="slides"]'); await sleep(600);
+console.log("slides mode:", await p.$eval(".present", (e) => e.className));
+await p.keyboard.press("Escape"); await sleep(400);
+console.log("back to presenter:", await p.$eval(".present", (e) => e.className));
+await p.keyboard.press("Escape"); await sleep(800);
+console.log("closed:", !(await p.$(".present")), "audience:", await aud.evaluate(() => document.getElementById("waitTitle").textContent).catch(() => "window closed"));
+// Urdu presenter on a laptop-size screen
+await p.evaluate(() => localStorage.setItem("rs-ui", "ur")); await p.reload({ waitUntil: "networkidle0" }); await sleep(2500);
+await p.setViewport({ width: 1280, height: 760 });
+await p.click("#presenterBtn"); await p.waitForSelector(".present.presenter"); await sleep(1500);
+await p.screenshot({ path: `${out}/presenter-urdu.png` });
+await p.keyboard.press("Escape"); await p.evaluate(() => localStorage.setItem("rs-ui", "en"));
+await browser.close();
+console.log("errors", errors.length ? errors : "none");
