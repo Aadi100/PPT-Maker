@@ -40,10 +40,33 @@ def test_gemini_request_shape_and_cost(settings, monkeypatch):
     monkeypatch.setattr(httpx, "post", fake_post)
     data, usage = GeminiProvider(settings).json("sys", "hello")
     assert data == {"ok": True}
-    assert "gemini-2.5-flash-lite:generateContent" in seen["url"]
+    assert "gemini-3.5-flash-lite:generateContent" in seen["url"]
     assert seen["headers"]["x-goog-api-key"] == "k"
-    assert seen["body"]["generationConfig"]["responseMimeType"] == "application/json"
-    assert usage.cost_usd == pytest.approx((1000 * 0.10 + 2000 * 0.40) / 1e6)
+    gc = seen["body"]["generationConfig"]
+    assert gc["responseMimeType"] == "application/json" and "temperature" not in gc
+    assert gc["thinkingConfig"] == {"thinkingLevel": "minimal"}
+    assert usage.cost_usd == pytest.approx((1000 * 0.30 + 2000 * 2.50) / 1e6)
+
+
+def test_gemini_old_model_and_thinking_fallbacks(settings, monkeypatch):
+    settings.ai_provider, settings.gemini_api_key = "gemini", "k"
+    calls = []
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        calls.append(json["generationConfig"].copy())
+        if "thinkingConfig" in json["generationConfig"]:
+            return FakeResp({"error": {"message": "thinking level is not supported"}}, status=400)
+        return FakeResp({"candidates": [{"content": {"parts": [{"text": "thinking...", "thought": True},
+                                                                {"text": '{"ok": 1}'}]}}],
+                         "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 10, "thoughtsTokenCount": 5}})
+    monkeypatch.setattr(httpx, "post", fake_post)
+    data, usage = GeminiProvider(settings).json("sys", "hi")
+    assert data == {"ok": 1} and len(calls) == 2 and usage.output_tokens == 15
+    settings.gemini_model = "gemini-2.5-flash-lite"
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeResp({"error": {"message": "no longer available"}}, status=404))
+    with pytest.raises(llm.LLMError) as e:
+        GeminiProvider(settings).json("sys", "hi")
+    assert e.value.status == 404 and "RS_GEMINI_MODEL" in str(e.value)
 
 
 def test_openai_compatible_retries_on_bad_json(settings, monkeypatch):
@@ -301,7 +324,7 @@ def test_ai_quality_check_script_runs_offline(tmp_path, monkeypatch):
                         "--out", str(tmp_path / "rep")], cwd=root, env=env, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr[-800:]
     rep = json.loads((tmp_path / "rep" / "report.json").read_text())
-    assert [c["case"] for c in rep["cases"]] == ["en_doc", "ur_topic"] and rep["model"] == "offline mock"
+    assert sorted(c["case"] for c in rep["cases"]) == ["en_doc", "ur_topic"] and rep["model"] == "offline mock"
     assert (tmp_path / "rep" / "en_doc.pptx").exists() and "Average quality score" in (tmp_path / "rep" / "report.md").read_text()
     r2 = subprocess.run([sys.executable, "scripts/ai_quality_check.py"], cwd=root, env=env, capture_output=True,
                         text=True, timeout=60)

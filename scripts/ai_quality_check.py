@@ -41,7 +41,7 @@ roofs and wiring, install systems in 500 schools, then train school staff to cle
 Risks include theft of panels, poor maintenance and delays in net-metering approval. Funding can come from the
 provincial budget, donors and a small monthly saving share from each school."""
 
-CASES = [
+_ALL = [
     # (name, request fields)
     ("en_topic_pitch", dict(topic="A food delivery app for students in Lahore", slides=8, tone="persuasive")),
     ("en_topic_class", dict(topic="Photosynthesis for class 7 students", slides=7, tone="simple")),
@@ -66,6 +66,10 @@ CASES = [
     ("roman_doc", dict(topic="", source_text=DOC, slides=7, language="roman_ur")),
     ("en_long_deck", dict(topic="History of the Indus Valley Civilisation", slides=16)),
 ]
+
+_FIRST = ["en_topic_pitch", "ur_topic", "en_doc", "roman_topic", "en_tpl_pitch", "ur_doc", "en_topic_class",
+          "ur_tpl_lesson"]
+CASES = sorted(_ALL, key=lambda c: _FIRST.index(c[0]) if c[0] in _FIRST else len(_FIRST))
 
 URDU = re.compile(r"[\u0600-\u06FF]")
 LATIN = re.compile(r"[A-Za-z]")
@@ -192,6 +196,14 @@ def main() -> int:
             print(f"score {row['quality_score']}, {row['seconds']} s, ${row['cost_usd']:.4f}")
         except Exception as e:  # noqa: BLE001 - one failed deck must not stop the check
             msg = f"{type(e).__name__}: {e}"
+            if getattr(e, "status", 0) in (400, 401, 403, 404):
+                for sec in secrets:
+                    msg = msg.replace(sec, "[key]")
+                print("failed.\n\nStopping: this is a settings problem, not a slide problem, so every deck would fail.")
+                print(msg[:400])
+                rows.append({"case": name, "error": msg[:400]})
+                stopped = "stopped: AI settings problem"
+                break
             for sec in secrets:
                 msg = msg.replace(sec, "[key]")
             row = {"case": name, "error": msg[:400],

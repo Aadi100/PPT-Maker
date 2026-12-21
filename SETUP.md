@@ -112,8 +112,9 @@ cd /opt/radixyn-slides
 sudo -u radixyn .venv/bin/python scripts/ai_quality_check.py
 ```
 
-It makes 20 small test decks (English, Urdu, Roman Urdu, from topics, a document and templates, no photos) and
-stops early if the AI cost passes $0.10 (change with `--max-cost`). It prints where the report is, usually
+It makes up to 20 small test decks (English, Urdu, Roman Urdu, from topics, a document and templates, no photos)
+and stops once the AI cost passes $0.10. With gemini-3.5-flash-lite that is about 6 decks, which already cover
+every language; add `--max-cost 0.30` to make all 20. It stops at once if the key or model name is wrong. It prints where the report is, usually
 the `reports/ai-quality-<date>/` folder inside the data folder. Open `report.md` to read it, and send back `report.json` so the prompts can be
 tuned. The report holds no keys. The test decks are in the same folder as `.pptx` files.
 

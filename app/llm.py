@@ -1,6 +1,6 @@
 """Pluggable AI text providers. Each one takes a system prompt and a user prompt and returns JSON.
 
-- gemini: Google's Gemini API (default model gemini-2.5-flash-lite, the cheapest good option)
+- gemini: Google's Gemini API (default model gemini-3.5-flash-lite)
 - openai: any OpenAI-compatible chat API (OpenAI, OpenRouter, Groq, DeepSeek, a local Ollama or llama.cpp)
 - mock:   no network, no key; builds a sensible deck from the topic or the document itself. Used by tests,
           and good enough to demo the app before you add a key.
@@ -20,11 +20,16 @@ from .config import Settings
 
 # USD per 1M tokens (input, output). Override with RS_PRICE_IN / RS_PRICE_OUT.
 PRICES = {
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+    "gemini-3.6-flash": (0.50, 3.00),
     "gemini-2.5-flash-lite": (0.10, 0.40),
     "gemini-2.5-flash": (0.30, 2.50),
     "gpt-4o-mini": (0.15, 0.60),
     "gpt-4.1-nano": (0.10, 0.40),
 }
+
+
+DEFAULT_GEMINI = "gemini-3.5-flash-lite"
 
 
 @dataclass
@@ -42,7 +47,9 @@ class Usage:
 
 
 class LLMError(RuntimeError):
-    pass
+    def __init__(self, msg: str, status: int = 0):
+        super().__init__(msg)
+        self.status = status
 
 
 def parse_json_loose(text: str) -> Any:
@@ -113,23 +120,49 @@ class GeminiProvider(Provider):
         if not settings.gemini_api_key:
             raise LLMError("GEMINI_API_KEY is not set")
         self.model = settings.gemini_model
+        self.gen3 = bool(re.match(r"gemini-([3-9]|\d{2,})", self.model))
+        self.thinking = os.environ.get("RS_GEMINI_THINKING", "minimal").strip().lower()
+        if self.thinking in ("", "off", "none", "default"):
+            self.thinking = ""
 
     def complete(self, system, prompt, *, max_tokens=4096, task="", context=None):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        gen: dict = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens}
+        if self.gen3:
+            # Gemini 3 models: keep the default temperature (Google advises 1.0) and keep thinking short,
+            # since thinking tokens are billed as output and slides need structure, not long reasoning.
+            gen["maxOutputTokens"] = max_tokens + 2048
+            if self.thinking:
+                gen["thinkingConfig"] = {"thinkingLevel": self.thinking}
+        else:
+            gen["temperature"] = 0.6
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.6,
-                                 "maxOutputTokens": max_tokens},
+            "generationConfig": gen,
         }
-        r = _post(url, body, {"x-goog-api-key": self.settings.gemini_api_key}, self.settings.ai_timeout_s)
+        headers = {"x-goog-api-key": self.settings.gemini_api_key}
+        try:
+            r = _post(url, body, headers, self.settings.ai_timeout_s)
+        except LLMError as e:
+            if e.status == 400 and "thinkingConfig" in gen and "thinking" in str(e).lower():
+                gen.pop("thinkingConfig")          # this model doesn't take that thinking level
+                self.thinking = ""
+                r = _post(url, body, headers, self.settings.ai_timeout_s)
+            elif e.status == 404:
+                raise LLMError(f"The Gemini model '{self.model}' isn't available (HTTP 404). Set RS_GEMINI_MODEL in "
+                               f".env to a current model, for example {DEFAULT_GEMINI}.", 404) from None
+            else:
+                raise
         data = r.json()
         try:
-            text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         except (KeyError, IndexError):
             raise LLMError(f"gemini returned no text: {str(data)[:300]}")
         um = data.get("usageMetadata", {})
-        return text, self._usage(um.get("promptTokenCount", 0), um.get("candidatesTokenCount", 0))
+        out_tokens = um.get("candidatesTokenCount", 0) + um.get("thoughtsTokenCount", 0)
+        return text, self._usage(um.get("promptTokenCount", 0), out_tokens)
 
 
 class OpenAICompatProvider(Provider):
@@ -174,7 +207,7 @@ def _post(url: str, body: dict, headers: dict, timeout: int) -> httpx.Response:
             time.sleep(2 * (attempt + 1))
             continue
         if r.status_code >= 400:
-            raise LLMError(f"HTTP {r.status_code}: {r.text[:300]}")
+            raise LLMError(f"HTTP {r.status_code}: {r.text[:300]}", r.status_code)
         return r
     raise LLMError(f"AI provider unreachable: {last}")
 
