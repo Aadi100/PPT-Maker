@@ -238,3 +238,23 @@ def test_steps_timeline_and_comparison_have_two_looks(tmp_path):
         assert 'prst="chevron"' not in xml[0] and 'prst="chevron"' in xml[1]
         assert len(prs.slides[2].shapes) != len(prs.slides[3].shapes)
         assert len(prs.slides[4].shapes) != len(prs.slides[5].shapes)
+
+
+def test_art_templates_render(tmp_path):
+    """Every art template draws its cover, agenda, section and content slides without errors."""
+    from app.models import Deck, Item, Slide
+    from app.render_pptx import render_pptx
+    from app.themes import SHOWCASE
+    kinds = set()
+    for t in SHOWCASE:
+        kinds.add(t.art)
+        deck = Deck(id="t", title="Clean water", subtitle="A plan", author="Radixyn", theme=t.key, slides=[
+            Slide(layout="title", title="Clean water for every village"),
+            Slide(layout="agenda", title="Agenda", bullets=["One", "Two", "Three"]),
+            Slide(layout="section", title="Part two"),
+            Slide(layout="stats", title="Results", items=[Item(value="63%", title="Less illness")]),
+            Slide(layout="title", title="Thank you")])
+        out = render_pptx(deck, tmp_path, tmp_path / "cache", tmp_path / f"{t.key}.pptx")
+        assert out.exists() and out.stat().st_size > 10_000
+    assert {"orb", "network", "waves", "neon", "slant", "frame", "confetti", "mesh", "layers", "rings",
+            "halftone", "glass", "bands", "grid"} <= kinds

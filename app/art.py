@@ -243,3 +243,111 @@ def shaped_photo(cache: Path, src: Path, w: int, h: int, shape: str = "rounded",
     im.putalpha(m.resize((w, h), Image.LANCZOS))
     im.save(out)
     return out
+
+
+def layers(cache: Path, colors: list[str], bg: str, w: int = 1600, h: int = 900, seed: int = 1,
+           top: float = 0.45) -> Path:
+    """Layered paper-cut waves rising from the bottom, each casting a soft shadow on the one behind."""
+    out = _path(cache, "layers", tuple(colors), bg, w, h, seed, top, 2)
+    if out.exists():
+        return out
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (w, h), _rgb(bg) + (255,))
+    n = len(colors)
+    for i, c in enumerate(colors):
+        base = h * (top + (1 - top) * i / n)
+        amp = h * (0.05 + 0.04 * rnd.random())
+        ph, k = rnd.random() * math.tau, 1.0 + rnd.random() * 1.2
+        pts = [(x, base + amp * math.sin(x / w * math.tau * k / 2 + ph)) for x in range(0, w + 1, 10)]
+        poly = pts + [(w, h), (0, h)]
+        sh = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(sh).polygon([(x, y - h * 0.01) for x, y in poly], fill=70)
+        sh = sh.filter(ImageFilter.GaussianBlur(h * 0.018))
+        img.paste(Image.new("RGBA", (w, h), (0, 0, 0, 255)), (0, 0), sh)
+        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        top_c, bot_c = _mix(_rgb(c), (255, 255, 255), 0.12), _mix(_rgb(c), (0, 0, 0), 0.1)
+        grad = Image.new("RGBA", (w, h))
+        gd = ImageDraw.Draw(grad)
+        for y in range(h):
+            gd.line([(0, y), (w, y)], fill=_mix(top_c, bot_c, y / h) + (255,))
+        m = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(m).polygon(poly, fill=255)
+        img.paste(grad, (0, 0), m)
+    img.convert("RGB").save(out)
+    return out
+
+
+def halftone(cache: Path, color: str, bg: str, w: int = 1200, h: int = 900, corner: str = "br") -> Path:
+    """A field of dots that grow toward one corner, like print halftone. Transparent background."""
+    out = _path(cache, "halftone", color, bg, w, h, corner, 1)
+    if out.exists():
+        return out
+    img = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    col = _rgb(color) + (255,)
+    step = 34
+    for y in range(0, h * 2, step):
+        for x in range(0, w * 2, step):
+            ox = x + (step / 2 if (y // step) % 2 else 0)
+            fx = ox / (w * 2) if "r" in corner else 1 - ox / (w * 2)
+            fy = y / (h * 2) if "b" in corner else 1 - y / (h * 2)
+            k = max(0.0, (fx + fy) / 2 - 0.25) / 0.75
+            r = step * 0.48 * k ** 1.3
+            if r > 1.2:
+                d.ellipse((ox - r, y - r, ox + r, y + r), fill=col)
+    img.resize((w, h), Image.LANCZOS).save(out)
+    return out
+
+
+def grid(cache: Path, color: str, glow: str, bg: str, w: int = 1600, h: int = 900) -> Path:
+    """A glowing floor grid running to the horizon, with a soft light above it: a tech launch stage."""
+    out = _path(cache, "grid", color, glow, bg, w, h, 1)
+    if out.exists():
+        return out
+    base = Image.new("RGB", (w, h), _rgb(bg))
+    lines = Image.new("RGB", (w, h), (0, 0, 0))
+    d = ImageDraw.Draw(lines)
+    hz = int(h * 0.58)
+    col = _rgb(color)
+    for i in range(-24, 25):          # lines running to the vanishing point
+        d.line([(w / 2 + i * w * 0.012, hz), (w / 2 + i * w * 0.16, h)], fill=col, width=2)
+    y, gap = hz, 4.0
+    while y < h:                      # cross lines, closer together near the horizon
+        d.line([(0, int(y)), (w, int(y))], fill=col, width=2)
+        gap *= 1.28
+        y += gap
+    fade = Image.new("L", (w, h), 0)
+    fd = ImageDraw.Draw(fade)
+    for yy in range(hz, h):
+        fd.line([(0, yy), (w, yy)], fill=int(255 * min(1, (yy - hz) / (h - hz) * 1.6)))
+    lines = Image.composite(lines, Image.new("RGB", (w, h), (0, 0, 0)), fade)
+    halo = Image.new("RGB", (w, h), (0, 0, 0))
+    ImageDraw.Draw(halo).ellipse((w * 0.2, hz - h * 0.35, w * 0.8, hz + h * 0.12), fill=_mix(_rgb(glow), (0, 0, 0), 0.35))
+    halo = halo.filter(ImageFilter.GaussianBlur(h * 0.12))
+    img = ImageChops.add(base, halo)
+    img = ImageChops.add(img, lines.filter(ImageFilter.GaussianBlur(3)))
+    img = ImageChops.add(img, lines)
+    img.save(out)
+    return out
+
+
+def rings(cache: Path, colors: list[str], size: int = 1000, n: int = 6) -> Path:
+    """Concentric rings of different weights and colours, some only partly drawn. Transparent background."""
+    out = _path(cache, "rings", tuple(colors), size, n, 1)
+    if out.exists():
+        return out
+    s = 2
+    img = Image.new("RGBA", (size * s, size * s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = size * s / 2
+    for i in range(n):
+        r = c * (0.98 - i * 0.14)
+        col = _rgb(colors[i % len(colors)]) + (255,)
+        wdt = int(size * s * (0.006 if i % 2 else 0.03))
+        box = (c - r, c - r, c + r, c + r)
+        if i % 3 == 1:
+            d.arc(box, start=200 + i * 25, end=470 + i * 25, fill=col, width=wdt)
+        else:
+            d.ellipse(box, outline=col, width=wdt)
+    img.resize((size, size), Image.LANCZOS).save(out)
+    return out

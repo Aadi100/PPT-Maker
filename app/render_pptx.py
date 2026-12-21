@@ -676,6 +676,29 @@ class Renderer:
                 sh = self.rect(s, px, py, sz, sz, col, k)
             sh.rotation = rnd.choice((0, 15, 30, 45, -20))
 
+    def glass_card(self, s, x, y, w, h):
+        """A frosted panel: a pale see-through fill with a thin light edge, over colourful art."""
+        t = self.t
+        card = self.rect(s, x, y, w, h, "FFFFFF", MSO_SHAPE.ROUNDED_RECTANGLE, line="FFFFFF",
+                         alpha=0.16 if t.dark else 0.5)
+        card.adjustments[0] = 0.06
+        ln = card.line._get_or_add_ln()
+        sf = ln.find(qn("a:solidFill"))
+        if sf is not None:
+            a = etree.SubElement(sf[0], qn("a:alpha"))
+            a.set("val", "55000")
+        return card
+
+    def bands(self, s, x, scale=1.0):
+        """Three slanted colour bands running from top to bottom, starting at x."""
+        t = self.t
+        specs = [(x, 3.2, self._ac(0)), (x + 2.25, 0.85, self._ac(1)), (x + 3.05, 3.0, self._ac(2))]
+        for bx, bw, col in specs:
+            sh = self.rect(s, bx, 0, bw, H, col, MSO_SHAPE.PARALLELOGRAM)
+            sh.adjustments[0] = 1.6 / bw     # the same slant for wide and narrow bands
+            if self.rtl:
+                sh.rotation = 180
+
     def shaped(self, s, img, x, y, w, h, shape="rounded"):
         p = art_mod.shaped_photo(self.cache, img, int(w * 150), int(h * 150), shape)
         self.picture(s, p, x, y, w, h)
@@ -691,6 +714,12 @@ class Renderer:
             p = art_mod.waves(self.cache, cols[:3], t.bg, seed=seed, low=0.26 if cover else 0.1)
         elif kind == "mesh":
             p = art_mod.blobs(self.cache, cols[:3], t.bg, seed=seed, strength=0.95 if cover else 0.6)
+        elif kind == "glass":
+            p = art_mod.blobs(self.cache, cols[:3], t.bg, seed=seed, strength=0.9 if cover else 0.7)
+        elif kind == "layers":
+            p = art_mod.layers(self.cache, cols, t.bg, seed=seed, top=0.55 if cover else 0.66)
+        elif kind == "grid":
+            p = art_mod.grid(self.cache, cols[0], cols[1], t.bg)
         else:
             p = art_mod.blobs(self.cache, [mix(t.bg, c, 0.5) for c in cols[:3]], t.bg, seed=seed,
                               strength=0.35 if not t.dark else 0.25)
@@ -814,6 +843,75 @@ class Renderer:
                       color=t.text, anchor=MSO_ANCHOR.BOTTOM, spacing=0.9, heading=True)
             if sub:
                 self.text(s, MARGIN, 5.85, px - MARGIN - 0.3, 0.8, sub, max_pt=18, min_pt=11, color=t.muted)
+        elif kind in ("layers", "grid"):
+            self.art_background(s, seed=2, cover=True)
+            col = "FFFFFF" if t.dark else tc
+            center = kind == "grid"
+            al = PP_ALIGN.CENTER if center else PP_ALIGN.LEFT
+            x0, tw = (1.2, W - 2.4) if center else (MARGIN, W * 0.62)
+            self.text(s, x0, 0.65, tw, 0.35, who, size=11, bold=True, caps=True, tracking=2, color=t.accent,
+                      align=al, mirror=not center)
+            self.text(s, x0, 1.05, tw, 2.2, title, max_pt=58, min_pt=28, color=col, align=al,
+                      anchor=MSO_ANCHOR.MIDDLE, mirror=not center, **heavy)
+            if sub:
+                self.text(s, x0, 3.3, tw, 0.6, sub, max_pt=18, min_pt=11, color=mix(t.text, t.bg, 0.2), align=al,
+                          mirror=not center)
+            pw = 2.8
+            self.pill(s, (W - pw) / 2 if center else MARGIN, 4.0, pw, 0.44, date, t.accent, mirror=not center)
+        elif kind == "rings":
+            d = 7.4
+            self.picture(s, art_mod.rings(self.cache, [self._ac(i) for i in range(3)]), W - d * 0.72, -0.4, d, d)
+            if img:
+                self.shaped(s, img, W - d * 0.72 + d * 0.27, -0.4 + d * 0.27, d * 0.46, d * 0.46, "circle")
+            self.rect(s, MARGIN, 1.5, 0.9, 0.08, t.accent)
+            self.text(s, MARGIN, 1.7, 6.6, 2.8, title, max_pt=54, min_pt=26, color=tc, anchor=MSO_ANCHOR.TOP,
+                      **heavy)
+            if sub:
+                self.text(s, MARGIN, 4.6, 6.0, 0.8, sub, max_pt=18, min_pt=11, color=t.muted)
+            self.text(s, MARGIN, H - 1.0, 6, 0.35, f"{who}  ·  {date}", size=10, color=t.muted, caps=True,
+                      tracking=1.5)
+        elif kind == "halftone":
+            self.picture(s, art_mod.halftone(self.cache, self._ac(0), t.bg), W * 0.38, 0, W * 0.62, H)
+            if img:
+                self.shaped(s, img, W - 5.4, 1.0, 4.6, 5.0, "rounded")
+            self.rect(s, MARGIN, 1.05, 2.6, 0.42, t.text)
+            self.text(s, MARGIN, 1.05, 2.6, 0.42, who, size=11, bold=True, caps=True, tracking=1.5,
+                      color=t.bg, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+            self.text(s, MARGIN, 1.7, 7.0, 3.2, title, max_pt=64, min_pt=28, color=t.primary,
+                      anchor=MSO_ANCHOR.TOP, **heavy)
+            if sub:
+                self.text(s, MARGIN, 5.0, 6.0, 0.8, sub, max_pt=18, min_pt=11, color=t.text)
+            self.text(s, MARGIN, H - 0.9, 6, 0.35, date, size=10, bold=True, color=t.text, caps=True, tracking=1.5)
+        elif kind == "glass":
+            self.art_background(s, seed=2, cover=True)
+            if img:
+                self.shaped(s, img, W - 5.6, 0.9, 4.8, 5.7, "rounded")
+            else:
+                self._orb(s, W - 5.0, 1.1, 3.9, ring=False)
+            self.glass_card(s, MARGIN - 0.1, 1.5, 7.4, 4.4)
+            self.text(s, MARGIN + 0.35, 1.85, 6.5, 0.35, who, size=10, bold=True, caps=True, tracking=2,
+                      color=t.accent if not t.dark else t.text)
+            self.text(s, MARGIN + 0.35, 2.25, 6.5, 2.3, title, max_pt=50, min_pt=24, color=tc,
+                      anchor=MSO_ANCHOR.MIDDLE, **heavy)
+            if sub:
+                self.text(s, MARGIN + 0.35, 4.6, 6.5, 0.6, sub, max_pt=17, min_pt=11, color=t.text)
+            self.pill(s, MARGIN + 0.35, 5.25, 2.6, 0.4, date, t.accent)
+        elif kind == "bands":
+            if img:
+                self.picture_fill(s, img, W * 0.55, 0, W * 0.45, H)
+                cut = self.rect(s, W * 0.55 - 1.6, 0, 2.6, H, t.bg, MSO_SHAPE.PARALLELOGRAM)
+                cut.adjustments[0] = 0.62
+                st = self.rect(s, W * 0.55 + 0.55, 0, 0.5, H, self._ac(1), MSO_SHAPE.PARALLELOGRAM)
+                st.adjustments[0] = 3.2
+            else:
+                self.bands(s, W * 0.6)
+            self.rect(s, MARGIN, 1.3, 0.12, 3.4, t.accent)
+            self.text(s, MARGIN + 0.4, 1.3, 6.6, 0.35, who, size=10, bold=True, caps=True, tracking=2, color=t.muted)
+            self.text(s, MARGIN + 0.4, 1.7, 6.6, 2.4, title, max_pt=54, min_pt=26, color=tc,
+                      anchor=MSO_ANCHOR.MIDDLE, **heavy)
+            if sub:
+                self.text(s, MARGIN + 0.4, 4.15, 6.4, 0.6, sub, max_pt=17, min_pt=11, color=t.muted)
+            self.pill(s, MARGIN + 0.4, 5.4, 2.6, 0.42, date, t.field or t.primary)
         else:   # frame
             self.art_background(s, seed=4)
             bw, bh = 8.4, 3.5
@@ -870,6 +968,21 @@ class Renderer:
         elif kind == "confetti":
             self.confetti(s, W - 4.2, 0.5, 3.8, 6.4, 10, seed=10 + n)
             tw = W - 2 * MARGIN - 4.4
+        elif kind == "rings":
+            d = 6.0
+            self.picture(s, art_mod.rings(self.cache, [self._ac(i) for i in range(3)]), W - d * 0.6, H - d * 0.75,
+                         d, d)
+            tw = W - 2 * MARGIN - 3.8
+        elif kind == "halftone":
+            self.picture(s, art_mod.halftone(self.cache, self._ac(0), t.bg), W * 0.45, 0, W * 0.55, H)
+            tw = W - 2 * MARGIN - 3.0
+        elif kind == "bands":
+            self.bands(s, W * 0.66)
+            tw = W - 2 * MARGIN - 4.6
+        elif kind == "glass":
+            self.art_background(s, seed=6 + n, cover=True)
+            self.glass_card(s, MARGIN - 0.2, 1.0, W - 2 * MARGIN - 2.0, 5.3)
+            tw = W - 2 * MARGIN - 3.0
         elif kind == "mesh":
             self.art_background(s, seed=6 + n, cover=True)
             tw = W - 2 * MARGIN - 1.0
@@ -879,7 +992,7 @@ class Renderer:
                 box = self.rect(s, MARGIN, 1.2, W - 2 * MARGIN, H - 2.4, t.surface, line=t.primary)
                 box.line.width = Pt(2)
             tw = W - 2 * MARGIN - 1.0
-        x = MARGIN + (0.5 if kind == "frame" else 0)
+        x = MARGIN + (0.5 if kind in ("frame", "glass") else 0)
         self.text(s, x, 1.35, 3.0, 1.3, num, max_pt=72, min_pt=40, bold=True, heading=True, font=t.display_font,
                   italic=t.italic, color=t.accent, anchor=MSO_ANCHOR.BOTTOM)
         self.text(s, x, 2.75, tw, 2.3, sl.title, max_pt=54, min_pt=26, color=tc if kind != "neon" else "FFFFFF",
@@ -913,6 +1026,25 @@ class Renderer:
             b.adjustments[0] = 1.0
         elif kind == "confetti":
             self.confetti(s, W - 2.2, 0.15, 2.0, 1.0, 4, seed=21, scale=0.55)
+        elif kind == "layers":
+            p = art_mod.layers(self.cache, [self._ac(i) for i in range(4)], t.bg, w=1600, h=240, seed=9, top=0.25)
+            self.picture(s, p, 0, H - 0.75, W, 0.75, mirror=False)
+        elif kind == "grid":
+            p = art_mod.grid(self.cache, self._ac(0), self._ac(1), t.bg)
+            self.picture_fill(s, p, 0, H - 0.7, W, 0.7, mirror=False)
+        elif kind == "rings":
+            self.picture(s, art_mod.rings(self.cache, [self._ac(i) for i in range(3)]), W - 1.2, -0.9, 2.2, 2.2)
+        elif kind == "halftone":
+            self.picture(s, art_mod.halftone(self.cache, mix(self._ac(0), t.bg, 0.55), t.bg, corner="tr"),
+                         W - 3.2, 0, 3.2, 1.6)
+        elif kind == "bands":
+            for i, (bx, bw) in enumerate(((W - 1.9, 0.9), (W - 0.95, 0.25), (W - 0.6, 0.6))):
+                b = self.rect(s, bx, 0, bw, 0.95, self._ac(i), MSO_SHAPE.PARALLELOGRAM)
+                b.adjustments[0] = 0.35 / bw
+        elif kind == "glass":
+            p = art_mod.blobs(self.cache, [self._ac(i) for i in range(3)], t.bg, seed=41,
+                              strength=0.22 if not t.dark else 0.3)
+            self.picture(s, p, 0, 0, W, H, mirror=False)
         elif kind == "mesh":
             p = art_mod.blobs(self.cache, [self._ac(i) for i in range(3)], t.bg, seed=31, strength=0.9)
             sh = self.picture(s, p, W - MARGIN - 0.55, 0.5, 0.55, 0.55)
@@ -1058,6 +1190,8 @@ class Renderer:
         return s
 
     def l_agenda(self, sl: Slide):
+        if self.t.art and 1 <= len(sl.bullets) <= 8:
+            return self._agenda_art(sl)
         s = self.new_slide()
         self.decorate(s, sl)
         self.title(s, sl)
@@ -1076,7 +1210,72 @@ class Renderer:
             self.text(s, x + 0.75, y, cw - 0.8, rh, it, max_pt=22, min_pt=13, anchor=MSO_ANCHOR.MIDDLE)
         return s
 
+    def _agenda_art(self, sl: Slide):
+        """A colour panel with the title set big and turned on its side, the items as numbered rows."""
+        t = self.t
+        s = self.new_slide()
+        pw = 3.6
+        field = t.field or (t.surface if t.dark else t.primary)
+        fg = readable_on(field)
+        self.rect(s, 0, 0, pw, H, field)
+        if t.art in ("orb", "glass", "mesh"):
+            p = art_mod.orb(self.cache, self._ac(0), self._ac(1), 700)
+            self.picture(s, p, pw - 1.3, H - 1.9, 2.3, 2.3)
+        elif t.art in ("confetti",):
+            self.confetti(s, 0.2, H - 2.0, pw - 0.4, 1.8, 5, seed=13, scale=0.7)
+        cx, cy, bw, bh = pw / 2, H / 2, H - 1.2, 1.9
+        tb, _ = self.text(s, cx - bw / 2, cy - bh / 2, bw, bh, sl.title or "Agenda", max_pt=72, min_pt=30, bold=True,
+                          heading=True, font=t.display_font, caps=True, italic=t.italic, color=fg,
+                          align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, spacing=0.9)
+        tb.rotation = 270
+        items = sl.bullets[:8]
+        n = len(items)
+        x0 = pw + 0.9
+        avail = H - 1.6
+        rh = min(1.1, avail / n)
+        y0 = (H - rh * n) / 2
+        rule = mix(t.text, t.bg, 0.8)
+        for i, it in enumerate(items):
+            y = y0 + i * rh
+            self.text(s, x0, y, 1.3, rh, f"{i + 1:02d}", max_pt=40, min_pt=16, bold=True, heading=True,
+                      font=t.display_font, italic=t.italic, color=t.accent, anchor=MSO_ANCHOR.MIDDLE)
+            self.text(s, x0 + 1.4, y, W - x0 - 1.4 - MARGIN, rh, it, max_pt=24, min_pt=13, bold=True,
+                      color=t.text, anchor=MSO_ANCHOR.MIDDLE)
+            if i < n - 1:
+                self.hairline(s, x0, y + rh, W - MARGIN, y + rh, rule)
+        self.footer(s)
+        return s
+
     def l_bullets_image(self, sl: Slide):
+        t = self.t
+        img = self.dir / sl.image.path if (sl.image and sl.image.path and not sl.video) else None
+        if t.art and img is not None and img.exists():
+            s = self.new_slide()
+            self.decorate(s, sl)
+            shape = "circle" if t.art in ("orb", "rings", "glass") else "rounded"
+            if shape == "circle":
+                d = 4.9
+                x, y = W - MARGIN - d, (H - d) / 2 + 0.15
+                self.rect(s, x - 0.35, y + 0.3, d, d, mix(t.accent, t.bg, 0.25), MSO_SHAPE.OVAL)
+                self.shaped(s, img, x, y, d, d, "circle")
+            else:
+                pw, ph = 4.7, 5.3
+                x, y = W - MARGIN - pw, (H - ph) / 2 + 0.15
+                off = self.rect(s, x + 0.3, y + 0.3, pw, ph, t.accent, MSO_SHAPE.ROUNDED_RECTANGLE)
+                off.adjustments[0] = 0.12
+                self.shaped(s, img, x, y, pw, ph, "rounded")
+            cr = sl.image.credit
+            if cr:
+                entry = f"{cr} — {sl.image.landing_url or sl.image.url}"
+                if sl.image.license.startswith("CC BY") and entry not in self.credits:
+                    self.credits.append(entry)
+                self.text(s, x, H - 0.75, W - MARGIN - x, 0.3, cr, size=8, color=t.muted,
+                          align=PP_ALIGN.RIGHT if not self.rtl else PP_ALIGN.LEFT)
+            tw = x - MARGIN - 0.8
+            self.title(s, sl, w=tw)
+            self.text(s, MARGIN, BODY_Y + 0.1, tw, BODY_BOTTOM - BODY_Y - 0.1, sl.bullets, max_pt=26, min_pt=13,
+                      bullets=True, gap=0.6, anchor=MSO_ANCHOR.MIDDLE)
+            return s
         s = self.new_slide()
         img_w = W * 0.42
         self.decorate(s, sl)          # first, so the photo sits on top of any band or corner shape
