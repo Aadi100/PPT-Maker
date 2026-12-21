@@ -104,19 +104,23 @@ class Renderer:
 
     def text(self, s, x, y, w, h, paras, *, size=None, max_pt=28, min_pt=12, bold=False, color=None,
              heading=False, align=None, anchor=MSO_ANCHOR.TOP, bullets=False, numbered=False,
-             spacing=1.12, gap=0.35, mirror=True, italic=False, bullet_color=None):
+             spacing=1.12, gap=0.35, mirror=True, italic=False, bullet_color=None, font=None, caps=False,
+             tracking=0):
         if isinstance(paras, str):
             paras = [paras]
         paras = [p for p in paras if p is not None]
-        family = self.font_for(" ".join(paras), heading)
+        family = font or self.font_for(" ".join(paras), heading)
+        if font and any(has_urdu(p) for p in paras):
+            family = self.font_for(" ".join(paras), heading)
+        mparas = [p.upper() for p in paras] if caps else paras
         indent = 0.35 if (bullets or numbered) else 0.0
         fitted = size is None
         if size is None:
-            size = fit(paras, family, w, h, max_pt, min_pt, bold=bold, line_spacing=spacing, para_gap=gap,
+            size = fit(mparas, family, w, h, max_pt, min_pt, bold=bold, line_spacing=spacing, para_gap=gap,
                        indent_in=indent)
         if fitted and any(p.strip() for p in paras):
             from .textfit import _height
-            used = _height(paras, family, w, size, spacing, gap) / 72
+            used = _height(mparas, family, w, size, spacing, gap) / 72
             self.boxes.append({"slide": self.n, "w": w, "h": h, "size": size, "min": min_pt, "max": max_pt,
                                "fill": round(min(1.5, used / max(0.1, h)), 3), "heading": heading,
                                "chars": sum(len(p) for p in paras)})
@@ -164,6 +168,10 @@ class Renderer:
             f.name = family
             f.color.rgb = rgb(color or self.t.text)
             rPr = r._r.get_or_add_rPr()
+            if caps and not has_urdu(ptxt):
+                rPr.set("cap", "all")
+            if tracking:
+                rPr.set("spc", str(int(tracking * 100)))
             if has_urdu(ptxt):
                 rPr.set("lang", "ur-PK")
                 cs = rPr.find(qn("a:cs"))
@@ -182,6 +190,23 @@ class Renderer:
         size = fit(paras, family, w, h, max_pt, min_pt, bold=bold, line_spacing=spacing, para_gap=gap,
                    indent_in=indent)
         return size, _height(paras, family, w - indent, size, spacing, gap) / 72 + 0.15
+
+    def picture_fill(self, s, path: Path, x, y, w, h, mirror=True):
+        """A picture that fills the box without stretching: the overflow is cropped, centred."""
+        from PIL import Image as _Im
+        pic = self.picture(s, path, x, y, w, h, mirror=mirror)
+        try:
+            iw, ih = _Im.open(path).size
+        except Exception:
+            return pic
+        box, img = w / h, iw / ih
+        if img > box:      # too wide: crop the sides
+            c = (1 - box / img) / 2
+            pic.crop_left = pic.crop_right = c
+        elif img < box:    # too tall: crop top and bottom, keeping a little more of the top
+            c = 1 - img / box
+            pic.crop_top, pic.crop_bottom = c * 0.4, c * 0.6
+        return pic
 
     def picture(self, s, path: Path, x, y, w, h, mirror=True):
         xx = self.X(x, w) if mirror else x
@@ -285,7 +310,18 @@ class Renderer:
     def decorate(self, s, sl: Slide):
         t = self.t
         st = t.style
-        if st == "clean":     # a short accent bar over the title, nothing else
+        if t.motif == "meta":
+            self.meta_line(s, 0.2, self.deck.title, f"{self.n:02d}", mix(t.muted, t.bg, 0.15))
+        elif t.motif == "rules":
+            line = mix(t.accent, t.bg, 0.45)
+            self.hairline(s, W - 1.15, 0, W - 1.15, H, line)
+            self.hairline(s, 0, H - 0.62, W, H - 0.62, line)
+        elif t.motif == "tiles":
+            pal = [t.field or t.primary, t.accent, t.accent2, mix(t.field or t.primary, "FFFFFF", 0.8)]
+            self.tiles(s, W - 0.9, 0, 0.9, 0.9, 2, 2, pal, seed=1)
+        if st == "clean" and t.motif:
+            pass
+        elif st == "clean":     # a short accent bar over the title, nothing else
             self.rect(s, MARGIN + 0.08, TITLE_Y - 0.06, 0.5, 0.06, t.accent)
         elif st == "rule":    # a hairline under the title area, like a printed report
             from pptx.enum.shapes import MSO_CONNECTOR
@@ -378,6 +414,8 @@ class Renderer:
     # ---------- layouts ----------
     def l_title(self, sl: Slide, closing=False):
         t = self.t
+        if t.cover and (sl.variant < 0 or closing):
+            return self.signature_cover(sl, closing)
         s = self.new_slide()
         has_img = self.image(sl, s, W * 0.55, 0, W * 0.45, H, caption=True) if not closing else False
         tw = (W * 0.55 - MARGIN - 0.4) if has_img else (W - 2 * MARGIN - 1.0)
@@ -432,6 +470,179 @@ class Renderer:
             self.text(s, MARGIN, H - 0.5, 6, 0.35, WATERMARK, size=9, color=t.muted)
         return s
 
+    # ---------- signature covers ----------
+    def _cover_img(self, sl: Slide):
+        v = sl.video
+        if v and v.poster and (self.dir / Path(v.poster).name).exists():
+            return self.dir / Path(v.poster).name
+        if sl.image and sl.image.path and (self.dir / sl.image.path).exists():
+            return self.dir / sl.image.path
+        return None
+
+    def meta_line(self, s, y, left, right, color, w=None, x=None):
+        """Small tracked caps labels, like the running heads of a printed report."""
+        t = self.t
+        x = MARGIN if x is None else x
+        w = (W - 2 * MARGIN) if w is None else w
+        if left:
+            self.text(s, x, y, w * 0.7, 0.28, left[:70], size=9, color=color, font=t.meta_font, caps=True,
+                      tracking=1.5)
+        if right:
+            self.text(s, x + w * 0.5, y, w * 0.5, 0.28, right[:40], size=9, color=color, font=t.meta_font,
+                      caps=True, tracking=1.5, align=PP_ALIGN.RIGHT if not self.rtl else PP_ALIGN.LEFT)
+
+    def hairline(self, s, x1, y1, x2, y2, color, pt=0.75):
+        from pptx.enum.shapes import MSO_CONNECTOR
+        if self.rtl:
+            x1, x2 = W - x1, W - x2
+        ln = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(x1), Inches(y1), Inches(x2), Inches(y2))
+        ln.line.color.rgb = rgb(color)
+        ln.line.width = Pt(pt)
+        st = ln._element.find(qn("p:style"))
+        if st is not None:
+            ln._element.remove(st)
+        return ln
+
+    def tiles(self, s, x, y, w, h, cols, rows, colors, seed=0):
+        """Geometric art from squares, circles and half-rounds in the theme's colours (no picture files)."""
+        cw, ch = w / cols, h / rows
+        k = seed
+        for r in range(rows):
+            for c in range(cols):
+                k += 1
+                bx, by = x + c * cw, y + r * ch
+                base = colors[(r + c + seed) % len(colors)]
+                top = colors[(r * 2 + c + 1 + seed) % len(colors)]
+                if top == base:
+                    top = colors[(r * 2 + c + 2 + seed) % len(colors)]
+                self.rect(s, bx, by, cw + 0.005, ch + 0.005, base)
+                kind = (k * 7 + r * 3) % 5
+                if kind == 0:
+                    self.rect(s, bx, by, cw, ch, top, MSO_SHAPE.OVAL)
+                elif kind in (1, 3):
+                    sh = self.rect(s, bx, by, cw, ch, top, MSO_SHAPE.FLOWCHART_DELAY)
+                    sh.rotation = [0, 90, 180, 270][(k + c) % 4]
+                elif kind == 2:
+                    self.rect(s, bx + cw * 0.25, by + ch * 0.25, cw * 0.5, ch * 0.5, top, MSO_SHAPE.OVAL)
+                # kind 4: plain square, gives the eye a rest
+
+    def signature_cover(self, sl: Slide, closing=False):
+        t = self.t
+        img = None if closing else self._cover_img(sl)
+        title = sl.title or self.deck.title
+        sub = sl.subtitle or (self.deck.subtitle if not closing else "")
+        date = _dt.date.today().strftime("%B %Y")
+        who = " · ".join(x for x in [self.deck.author, date] if x)
+        field = t.field or t.primary
+        fg = readable_on(field)
+        tiles_pal = [field, t.accent, t.accent2, mix(field, "FFFFFF", 0.82), mix(field, "000000", 0.25)]
+        cover = t.cover
+        if cover in ("overlay", "bleed") and not img:
+            cover = "geometric"
+        if cover == "split":
+            s = self.new_slide()
+            half = W * 0.5
+            self.rect(s, 0, 0, half, H, field)
+            if img:
+                self.picture_fill(s, img, half, 0, W - half, H)
+            else:
+                self.tiles(s, half, 0, W - half, H, 4, 5, tiles_pal, seed=len(title))
+            self.meta_line(s, 0.5, self.deck.title if closing else (self.deck.author or "Radixyn"), "", fg,
+                           w=half - 2 * MARGIN)
+            self.text(s, MARGIN, 1.6, half - MARGIN - 0.4, 3.4, title, max_pt=60, min_pt=28, bold=True,
+                      color=fg, font=t.display_font, caps=t.caps, anchor=MSO_ANCHOR.BOTTOM, spacing=0.9)
+            if sub:
+                self.text(s, MARGIN, 5.15, half - MARGIN - 0.6, 0.9, sub, max_pt=20, min_pt=12,
+                          color=mix(fg, field, 0.2))
+            self.meta_line(s, H - 0.75, who, "", mix(fg, field, 0.3), w=half - 2 * MARGIN)
+        elif cover == "overlay":
+            s = self.new_slide()
+            self.picture_fill(s, img, 0, 0, W, H)
+            cw, chh = 6.6, 3.3
+            cx, cy = MARGIN, H - MARGIN - chh
+            card = self.rect(s, cx, cy, cw, chh, t.surface if not t.dark else t.bg, MSO_SHAPE.ROUNDED_RECTANGLE)
+            card.adjustments[0] = 0.04
+            self.meta_line(s, cy + 0.3, who, "", t.muted, x=cx + 0.45, w=cw - 0.9)
+            self.text(s, cx + 0.45, cy + 0.65, cw - 0.9, 1.75, title, max_pt=40, min_pt=22, bold=True,
+                      color=t.primary if not t.dark else t.text, font=t.display_font, caps=t.caps,
+                      anchor=MSO_ANCHOR.MIDDLE, spacing=0.95)
+            if sub:
+                self.text(s, cx + 0.45, cy + 2.45, cw - 0.9, 0.65, sub, max_pt=16, min_pt=11, color=t.muted)
+        elif cover == "bleed":
+            s = self.new_slide()
+            self.picture_fill(s, img, 0, 0, W, H)
+            shade = self.rect(s, 0, 0, W, H, "000000", mirror=False)
+            shade.fill.gradient()
+            shade.fill.gradient_angle = 0
+            st = shade.fill.gradient_stops
+            st[0].color.rgb, st[0].position = rgb(mix(field, "000000", 0.35)), 0.0
+            st[1].color.rgb, st[1].position = rgb(mix(field, "000000", 0.35)), 1.0
+            for stop, a in ((st[0], 92000), (st[1], 15000)):
+                clr = stop._gs.find(qn("a:srgbClr"))
+                etree.SubElement(clr, qn("a:alpha")).set("val", str(a))
+            if self.rtl:
+                shade.rotation = 180
+            self.meta_line(s, 0.5, self.deck.author or "Radixyn", date, "FFFFFF")
+            self.text(s, MARGIN, 2.0, W * 0.6, 3.2, title, max_pt=64, min_pt=28, bold=True, color="FFFFFF",
+                      font=t.display_font, caps=t.caps, anchor=MSO_ANCHOR.BOTTOM, spacing=0.9)
+            if sub:
+                self.text(s, MARGIN, 5.35, W * 0.55, 0.9, sub, max_pt=20, min_pt=12, color="E5E7EB")
+            self.rect(s, MARGIN, H - 0.85, 0.8, 0.07, t.accent)
+        elif cover == "editorial":
+            s = self.new_slide()
+            col = t.muted
+            self.hairline(s, MARGIN, 0.82, W - MARGIN, 0.82, mix(t.text, t.bg, 0.6))
+            self.meta_line(s, 0.45, self.deck.author or "Radixyn", date, col)
+            tw = W - 2 * MARGIN - (3.4 if img else 0.6)
+            self.text(s, MARGIN, 1.4, tw, 3.9, title, max_pt=72, min_pt=30, bold=t.display_font != "Georgia",
+                      color=t.primary if not t.dark else t.text, font=t.display_font, caps=t.caps,
+                      anchor=MSO_ANCHOR.BOTTOM, spacing=0.88)
+            if img:
+                self.picture_fill(s, img, W - MARGIN - 2.9, 3.3, 2.9, 2.0)
+            if sub:
+                self.text(s, MARGIN, 5.5, tw * 0.75, 0.8, sub, max_pt=20, min_pt=12, color=t.muted)
+            self.hairline(s, MARGIN, H - 0.8, W - MARGIN, H - 0.8, mix(t.text, t.bg, 0.6))
+            self.rect(s, MARGIN, H - 0.86, 1.0, 0.12, t.accent)
+        else:   # geometric
+            s = self.new_slide()
+            left = W * 0.58
+            self.rect(s, 0, 0, left, H, field)
+            self.tiles(s, left, 0, W - left, H, 3, 4, tiles_pal, seed=len(title) % 5)
+            self.meta_line(s, 0.5, self.deck.author or "Radixyn", "", mix(fg, field, 0.25), w=left - 2 * MARGIN)
+            self.text(s, MARGIN, 1.5, left - MARGIN - 0.7, 3.6, title, max_pt=60, min_pt=28, bold=True,
+                      color=fg, font=t.display_font, caps=t.caps, anchor=MSO_ANCHOR.BOTTOM, spacing=0.9)
+            if sub:
+                self.text(s, MARGIN, 5.25, left - MARGIN - 0.7, 0.9, sub, max_pt=20, min_pt=12,
+                          color=mix(fg, field, 0.2))
+            self.meta_line(s, H - 0.75, date, "", mix(fg, field, 0.3), w=left - 2 * MARGIN)
+        if not closing:
+            self.logo(s, W - MARGIN - 2.2, 0.4, 2.2, 0.5, on_dark=True, align_end=True, on_photo=bool(img))
+        if self.deck.watermark:
+            self.text(s, MARGIN, H - 0.42, 6, 0.3, WATERMARK, size=8, color=t.muted)
+        return s
+
+    def signature_section(self, sl: Slide):
+        t = self.t
+        field = t.field or t.primary
+        fg = readable_on(field)
+        s = self.new_slide()
+        self.rect(s, 0, 0, W, H, field, mirror=False)
+        n = sum(1 for x in self.deck.slides[:next((i for i, x in enumerate(self.deck.slides) if x is sl), 0) + 1]
+                if x.layout == "section")
+        self.meta_line(s, 0.5, self.deck.title, f"{n:02d}", mix(fg, field, 0.3))
+        right = 3.6 if t.motif == "tiles" or t.cover == "geometric" else 0
+        if right:
+            pal = [field, t.accent, t.accent2, mix(field, "FFFFFF", 0.82)]
+            self.tiles(s, W - right, 0, right, H, 2, 4, pal, seed=n)
+        self.text(s, MARGIN, 1.6, W - 2 * MARGIN - right - 0.4, 3.4, sl.title, max_pt=60, min_pt=28, bold=True,
+                  color=fg, font=t.display_font, caps=t.caps, anchor=MSO_ANCHOR.BOTTOM, spacing=0.9)
+        if sl.subtitle:
+            self.text(s, MARGIN, 5.2, W - 2 * MARGIN - right - 0.4, 1.0, sl.subtitle, max_pt=22, min_pt=13,
+                      color=mix(fg, field, 0.2))
+        self.rect(s, MARGIN, 1.35, 0.8, 0.07, t.accent if t.accent != field else fg)
+        self.footer(s, on_dark=True)
+        return s
+
     def _cover_centered(self, s, sl: Slide):
         t = self.t
         tw = W - 2 * 1.6
@@ -454,6 +665,8 @@ class Renderer:
 
     def l_section(self, sl: Slide):
         t = self.t
+        if t.cover:
+            return self.signature_section(sl)
         s = self.new_slide(dark_bg=True)
         sb = self.strong_bg
         fg = readable_on(sb)

@@ -115,7 +115,13 @@ def fit(paragraphs: list[str], family: str, box_w_in: float, box_h_in: float, ma
     ls = line_spacing * (1.75 if urdu else 1.0)
     width_pt = max(10.0, (box_w_in - 0.2 - indent_in) * 72)
     height_pt = (box_h_in - 0.1) * 72
+    # a word is never split across lines: the longest word must fit with room to spare, because a
+    # viewer that swaps in a slightly wider font would otherwise break it in the middle
+    words = [w for p in paragraphs for w in p.split()]
+    longest = max(words, key=lambda w: text_width_pt(w, family, 100, bold), default="")
     for size in range(max_pt, min_pt - 1, -1):
+        if longest and size > min_pt and text_width_pt(longest, family, size, bold) > width_pt * 0.9:
+            continue
         lines = sum(wrap_lines(p, family, size, width_pt, bold) for p in paragraphs)
         h = lines * size * ls + max(0, len(paragraphs) - 1) * size * para_gap
         if h <= height_pt:

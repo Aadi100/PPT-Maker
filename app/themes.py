@@ -28,6 +28,13 @@ class Theme:
     bg2: str = ""        # second background colour for gradient or glow backgrounds
     bg_style: str = "solid"   # solid | gradient | glow
     cards: str = "soft"       # soft | outline | shadow | tint
+    # signature-theme design: cover layout, display face for covers and sections, caps, motif on content slides
+    cover: str = ""           # split | overlay | bleed | editorial | geometric ("" = classic)
+    display_font: str = ""
+    caps: bool = False
+    motif: str = ""           # meta | rules | tiles ("" = none)
+    field: str = ""           # colour of the cover's colour field (default: primary)
+    meta_font: str = "Consolas"
 
     def palette(self) -> list[str]:
         return list(self.chart_colors or (self.primary, self.accent, self.accent2, self.muted))
@@ -60,46 +67,56 @@ LEGACY: dict[str, Theme] = {t.key: t for t in [
 # editorial, corporate, dark tech, soft pastel, bold startup, luxury, academic, classroom, health, nature).
 # Fonts: Aptos ships with Microsoft 365 on Windows and Mac (and downloads by itself in older Office 365),
 # Segoe UI and Bahnschrift with Windows, Georgia and Cambria everywhere.
-def _sig(key, name, dark, bg, surface, text, muted, primary, accent, accent2, head, body, style="clean",
-         cards="soft", bg2="", bg_style="solid", charts=()):
+def _sig(key, name, dark, bg, surface, text, muted, primary, accent, accent2, head, body, *, cover, display,
+         caps=False, motif="", field="", style="clean", cards="soft", bg2="", bg_style="solid", charts=()):
     return Theme(key, name, dark, bg, surface, text, muted, primary, accent, accent2, heading_font=head,
-                 body_font=body, style=style, cards=cards, bg2=bg2, bg_style=bg_style,
+                 body_font=body, style=style, cards=cards, bg2=bg2, bg_style=bg_style, cover=cover,
+                 display_font=display, caps=caps, motif=motif, field=field,
                  chart_colors=charts or (primary if not dark else accent, accent, accent2, muted))
 
 
+# Display faces: Bahnschrift (Windows 10 and later) has a condensed bold cut; Arial Black, Georgia and
+# Franklin Gothic come with Office; Aptos with Microsoft 365. Other systems fall back to a similar face.
+COND = "Bahnschrift SemiBold Condensed"
 SIGNATURE: list[Theme] = [
-    _sig("studio", "Studio", False, "FFFFFF", "F4F4F5", "18181B", "52525B", "18181B", "2563EB", "F97316",
-         "Aptos Display", "Aptos"),
-    _sig("editorial", "Editorial", False, "FAF7F2", "F1EBE1", "231F1A", "665D53", "231F1A", "B8400F", "2F6F62",
-         "Georgia", "Aptos", style="rule", cards="outline"),
-    _sig("corporate", "Corporate", False, "FFFFFF", "EEF3FA", "0F1E33", "4B5B70", "0B3B75", "1D6FE0", "0E9F9B",
-         "Segoe UI Semibold", "Segoe UI", cards="tint"),
-    _sig("neon", "Midnight Neon", True, "0B0D17", "161B2E", "EDEFF7", "A3A9C2", "F5F7FF", "8B6CFF", "22D3EE",
-         "Aptos Display", "Aptos", bg2="1B1440", bg_style="gradient"),
-    _sig("pastel", "Pastel", False, "F7F3FF", "FFFFFF", "2A2140", "655D7E", "4C33C9", "DB2777", "059669",
-         "Aptos Display", "Aptos", cards="shadow"),
-    _sig("launch", "Launch", False, "FFFFFF", "FFF1E8", "111111", "555555", "111111", "E8480C", "1E40AF",
-         "Bahnschrift", "Aptos", cards="tint"),
+    _sig("corporate", "Harbor", False, "FFFFFF", "EEF3FA", "0F1E33", "4B5B70", "0B3B75", "1D6FE0", "0E9F9B",
+         "Aptos Display", "Aptos", cover="split", display=COND, caps=True, motif="meta", field="1E3FA8",
+         cards="tint"),
+    _sig("editorial", "Ledger", False, "F3F0E8", "E9E4D8", "17150F", "5E594F", "17150F", "C2410C", "2F6F62",
+         "Arial Black", "Aptos", cover="editorial", display="Arial Black", caps=True, motif="meta",
+         style="rule", cards="outline"),
+    _sig("swiss", "Crossline", True, "12303F", "183D50", "EEF3F5", "A9BCC6", "FFFFFF", "F2795A", "7FC8C0",
+         "Aptos Display", "Aptos", cover="editorial", display="Aptos Display", motif="rules", style="rule",
+         cards="outline"),
+    _sig("ocean", "Glasswater", True, "0A1628", "13243F", "E6EEF8", "9FB0C8", "FFFFFF", "38BDF8", "F2795A",
+         "Aptos Display", "Aptos", cover="bleed", display="Aptos Display", motif="tiles", field="0E2A4A"),
+    _sig("radixyn", "Bauhaus", False, "FFFFFF", "F2F4FB", "1B1F3B", "596080", "1B2A6B", "F2795A", "33B6B0",
+         "Aptos Display", "Aptos", cover="geometric", display="Aptos Display", motif="tiles", field="13204F"),
+    _sig("neon", "Signal", True, "0A0A0C", "16161B", "EDEDF2", "A1A1AA", "F5F5F7", "C6F432", "8B6CFF",
+         "Aptos Display", "Aptos", cover="bleed", display=COND, caps=True, motif="meta", field="0A0A0C"),
+    _sig("pastel", "Postcard", False, "F7F3FF", "FFFFFF", "2A2140", "655D7E", "4C33C9", "DB2777", "059669",
+         "Georgia", "Aptos", cover="overlay", display="Georgia", cards="shadow"),
+    _sig("sage", "Fieldnote", False, "F3F6F1", "E4EDE6", "1F2A22", "56665A", "2F5D46", "A86A2C", "5E8A6A",
+         "Georgia", "Aptos", cover="overlay", display="Georgia", motif="meta"),
+    _sig("terracotta", "Grove", False, "FBF5EF", "F3E6DA", "2E1F17", "6E5B4E", "17382B", "B8571E", "3F6C51",
+         "Georgia", "Aptos", cover="split", display="Georgia", caps=True, field="17382B"),
     _sig("noir", "Noir & Gold", True, "0E0E0E", "1A1A1A", "F2EEE6", "B3AC9F", "E8D3A2", "C9A227", "8FA3B8",
-         "Georgia", "Aptos", style="rule", cards="outline"),
-    _sig("scholar", "Scholar", False, "FCFBF8", "F1EFE8", "1C2333", "596174", "1E3A6E", "9B2C2C", "3C6E47",
-         "Cambria", "Calibri", style="rule"),
-    _sig("sage", "Sage", False, "F4F6F1", "E6ECE0", "1F2A22", "56665A", "2F5D46", "A86A2C", "5E8A6A",
-         "Georgia", "Aptos"),
-    _sig("ocean", "Deep Ocean", True, "0A1628", "13243F", "E6EEF8", "9FB0C8", "FFFFFF", "38BDF8", "FBBF24",
-         "Aptos Display", "Aptos", bg2="0F2D52", bg_style="gradient"),
-    _sig("playground", "Playground", False, "FFFBEB", "FFFFFF", "1F2937", "4B5563", "1D4ED8", "D97706", "DC2626",
-         "Trebuchet MS", "Trebuchet MS", cards="shadow"),
+         "Georgia", "Aptos", cover="editorial", display="Georgia", caps=True, motif="rules", style="rule",
+         cards="outline"),
+    _sig("scholar", "Whitepaper", False, "FFFFFF", "F4F3EF", "1C2333", "596174", "1E3A6E", "9B2C2C", "3C6E47",
+         "Georgia", "Georgia", cover="editorial", display="Georgia", motif="meta", style="rule"),
+    _sig("launch", "Launch", False, "FFFFFF", "FFF1E8", "111111", "555555", "111111", "E8480C", "1E40AF",
+         "Arial Black", "Aptos", cover="split", display="Arial Black", caps=True, motif="meta", field="E8480C",
+         cards="tint"),
+    _sig("studio", "Studio", False, "FFFFFF", "F4F4F5", "18181B", "52525B", "18181B", "2563EB", "F97316",
+         "Aptos Display", "Aptos", cover="editorial", display="Aptos Display", motif="meta"),
+    _sig("playground", "Playground", False, "FFF8E7", "FFFFFF", "1F2937", "4B5563", "1D4ED8", "F59E0B", "EF4444",
+         "Trebuchet MS", "Trebuchet MS", cover="geometric", display="Trebuchet MS", motif="tiles",
+         field="1D4ED8", cards="shadow"),
     _sig("clinic", "Clinic", False, "F5FBFB", "E3F2F1", "0F2A2E", "4A6366", "0B6E6D", "2563EB", "D97706",
-         "Segoe UI Semibold", "Segoe UI", cards="tint"),
-    _sig("terracotta", "Terracotta", False, "FBF5EF", "F3E6DA", "2E1F17", "6E5B4E", "9A3412", "B86A0B", "3F6C51",
-         "Georgia", "Aptos"),
-    _sig("swiss", "Swiss", False, "F2F2F0", "FFFFFF", "0A0A0A", "595959", "0A0A0A", "D90A00", "0A0A0A",
-         "Arial", "Arial", style="rule", cards="outline"),
+         "Aptos Display", "Aptos", cover="overlay", display="Aptos Display", field="0B6E6D", cards="tint"),
     _sig("sabz", "Sabz", True, "0B3D2E", "124D3B", "F4F1E8", "BCD0C4", "FFFFFF", "F2C14E", "7BD389",
-         "Aptos Display", "Aptos"),
-    _sig("radixyn", "Radixyn", False, "FFFFFF", "F2F4FB", "1B1F3B", "596080", "2B3A8C", "0F9D8F", "E08A00",
-         "Aptos Display", "Aptos"),
+         "Aptos Display", "Aptos", cover="geometric", display="Georgia", caps=True, motif="tiles", field="0B3D2E"),
 ]
 
 THEMES: dict[str, Theme] = {t.key: t for t in SIGNATURE}

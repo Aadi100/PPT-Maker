@@ -18,11 +18,12 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   remembered in the browser, and the public share page follows it.
 - **Honest numbers.** The AI is told not to invent statistics; charts without a source get the caption
   "Illustrative figures: check them before presenting".
-- **16 signature themes, drawn by hand.** Studio, Editorial, Corporate, Midnight Neon, Pastel, Launch, Noir &
-  Gold, Scholar, Sage, Deep Ocean, Playground, Clinic, Terracotta, Swiss, Sabz and Radixyn: complete looks modelled
-  on the styles professional decks use today, with modern Office fonts (Aptos, Segoe UI, Georgia), large titles,
-  generous margins, soft cards and a colour-panel cover when there is no photo. Auto picks one of these for the
-  topic first.
+- **16 signature themes with designed covers.** Harbor, Ledger, Crossline, Glasswater, Bauhaus, Signal,
+  Postcard, Fieldnote, Grove, Noir & Gold, Whitepaper, Launch, Studio, Playground, Clinic and Sabz. Each one has
+  its own cover design (photo split, full-bleed photo with a dark wash, a card over the photo, an editorial
+  layout with ruled label lines, or geometric Bauhaus tile art), its own display type (condensed or heavy
+  capitals, or an elegant serif), small mono label lines at the top and bottom, and matching section slides.
+  Words are never split across lines. Auto picks one of these for the topic first.
 - **Over 1,000 ready themes, and 172,800 ways to build your own.** 60 original colour palettes in light and
   dark, 12 Office font pairings, 10 slide styles (side bar, top band, corner, frame, underline, soft shapes,
   dots, edge panel, stripes, minimal), solid, gradient or glow backgrounds and 4 card styles. Every theme is
@@ -86,7 +87,7 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
 | Outline then slides pipeline | `app/generator.py`, `app/prompts.py` |
 | AI providers: DeepSeek, offline mock | `app/llm.py`, `app/mockwriter.py` |
 | Layout clean-up (counts, splitting long slides, variety) | `app/designer.py` |
-| PowerPoint renderer, 16 layouts, 9 themes | `app/render_pptx.py`, `app/themes.py` |
+| PowerPoint renderer, 16 layouts, signature themes | `app/render_pptx.py`, `app/themes.py` |
 | Text fitting | `app/textfit.py` |
 | PDF and preview images (LibreOffice, poppler) | `app/export.py` |
 | Photos and icons | `app/images.py`, `app/icons.py` |
@@ -99,7 +100,8 @@ Layouts (19): cover, agenda, section, bullets, bullets with picture, full pictur
 icon cards, big numbers, steps, timeline, quote, big statement, team, pricing, table, chart (column, bar, line,
 pie, doughnut), closing.
 
-Themes: Radixyn, Midnight, Sabz (green), Sunrise, Ocean, Forest, Mono, Royal, Classroom. Pro users can set
+Themes: the 16 signature themes above, over 1,000 gallery themes and your own. Older theme keys (radixyn, midnight,
+sunrise and others) still open. Pro users can set
 their own colours and logo (brand kit). The logo is trimmed and goes on the cover and in the
 corner of every slide; a dark logo gets a light backing on dark slides and photos.
 

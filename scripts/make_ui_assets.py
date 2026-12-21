@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.icons import _data  # noqa: E402
-from app.models import Deck, Item, Slide  # noqa: E402
+from app.models import Deck, ImageRef, Item, Slide  # noqa: E402
+from app.themes import get_theme  # noqa: E402
 from app.render_pptx import render_pptx  # noqa: E402
 from app.themes import THEMES  # noqa: E402
 
@@ -48,6 +49,21 @@ def sprite() -> str:
     return "\n".join(out)
 
 
+def _abstract(key: str, out: Path) -> None:
+    """A soft, blurred colour study in the theme's own colours: stands in for a photo on the preview cover."""
+    import random
+    from PIL import Image, ImageDraw, ImageFilter
+    t = get_theme(key)
+    hx = lambda c: tuple(int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    random.seed(key)
+    im = Image.new("RGB", (1600, 1100), hx(t.bg2 or t.bg))
+    d = ImageDraw.Draw(im)
+    for c in [t.primary, t.accent, t.accent2, t.primary, t.accent]:
+        x, y, r = random.randint(0, 1600), random.randint(0, 1100), random.randint(380, 640)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=hx(c))
+    im.filter(ImageFilter.GaussianBlur(170)).save(out, "JPEG", quality=90)
+
+
 def theme_previews(dest: Path) -> None:
     if not shutil.which("soffice") or not shutil.which("pdftoppm"):
         print("soffice/pdftoppm missing: skipping theme previews")
@@ -57,8 +73,10 @@ def theme_previews(dest: Path) -> None:
         t = Path(tmp)
         files = []
         for key in THEMES:
-            deck = Deck(id="t", title="Your presentation", theme=key, slides=[
-                Slide(layout="title", title="Your presentation title", subtitle="A clear subtitle goes here", variant=0),
+            _abstract(key, t / f"{key}.jpg")
+            deck = Deck(id="t", title="Your presentation", author="Radixyn", theme=key, slides=[
+                Slide(layout="title", title="Your presentation title", subtitle="A clear subtitle goes here",
+                      image=ImageRef(path=f"{key}.jpg", license="Uploaded")),
                 Slide(layout="icon_grid", title="Three ideas that matter", items=[
                     Item(title="Faster", text="Ready in a minute", icon="zap"),
                     Item(title="Clearer", text="One idea per slide", icon="lightbulb"),
