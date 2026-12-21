@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from app import quality  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.designer import normalize  # noqa: E402
-from app.generator import add_images, make_outline, write_slides  # noqa: E402
+from app.generator import add_images, guard_facts, make_outline, write_slides  # noqa: E402
 from app.images import ImageSource  # noqa: E402
 from app.llm import Usage, get_provider  # noqa: E402
 from app.models import Deck, GenerateRequest  # noqa: E402
@@ -84,6 +84,28 @@ def deck_text(deck: Deck) -> str:
     return " ".join(p for p in parts if p)
 
 
+def slide_summary(s) -> dict:
+    """What the slide says, kept short, so the wording can be judged from the report."""
+    out = {"layout": s.layout, "title": s.title}
+    if s.subtitle:
+        out["subtitle"] = s.subtitle[:160]
+    if s.bullets:
+        out["bullets"] = [b[:120] for b in s.bullets[:6]]
+    if s.items:
+        out["items"] = [" | ".join(x for x in (it.value, it.title, it.text[:100]) if x) for it in s.items[:6]]
+    if s.left_bullets or s.right_bullets:
+        out["left"], out["right"] = s.left_bullets[:4], s.right_bullets[:4]
+    if s.quote:
+        out["quote"] = s.quote[:160]
+    if s.chart:
+        out["chart"] = {"type": s.chart.type, "categories": s.chart.categories[:8], "source": s.chart.source,
+                        "series": [{"name": se.name, "values": se.values[:8]} for se in s.chart.series[:3]]}
+    if s.table:
+        out["table"] = [r[:4] for r in s.table[:4]]
+    out["notes_words"] = len(s.notes.split())
+    return out
+
+
 def language_share(text: str) -> float:
     u, latin = len(URDU.findall(text)), len(LATIN.findall(text))
     return round(u / max(1, u + latin), 2)
@@ -104,6 +126,7 @@ def run_case(name: str, fields: dict, provider, settings, out: Path) -> dict:
     deck = Deck(title=outline.title, subtitle=outline.subtitle, language=req.language, theme="radixyn",
                 tone=req.tone, slides=[s.model_copy(deep=True) for s in slides])
     deck = normalize(deck, images=False)
+    guard_facts(deck, req)
     ddir = out / name
     ddir.mkdir(parents=True, exist_ok=True)
     add_images(deck, ImageSource(), ddir, lambda *a: None)
@@ -126,6 +149,7 @@ def run_case(name: str, fields: dict, provider, settings, out: Path) -> dict:
         "quality_score": q["score"], "quality_issues": [f"{i['slide']}:{i['kind']}" for i in q["issues"]],
         "body_font_avg": q["body_font_avg"], "body_font_min": q["body_font_min"],
         "deck_title": deck.title, "slide_titles": [s.title for s in deck.slides],
+        "slides": [slide_summary(s) for s in deck.slides],
     })
     want_urdu = req.language == "ur"
     row["language_ok"] = row["urdu_share"] >= 0.75 if want_urdu else row["urdu_share"] <= 0.05

@@ -39,11 +39,16 @@ def report(deck: Deck, deck_dir: Path, cache_dir: Path) -> dict:
             issues.append({"slide": i, "kind": "duplicate_title", "message": "Another slide has the same title."})
         if not s.notes.strip() and s.layout not in ("title", "closing", "section"):
             issues.append({"slide": i, "kind": "no_notes", "message": "No speaker notes."})
+        if not deck.from_source and s.layout in ("stats", "chart", "table", "pricing"):
+            issues.append({"slide": i, "kind": "example_figures",
+                           "message": "These figures are examples, since the deck was made from a topic. "
+                                      "Replace them with your own before presenting."})
         if len(s.title) > 90:
             issues.append({"slide": i, "kind": "long_title", "message": "The title is long; aim for one line."})
     sizes = [b["size"] for b in body] or [0]
     n = len(deck.slides) or 1
-    score = 100 - 100 * len(issues) / (n * 2)
+    counted = [i for i in issues if i["kind"] != "example_figures"]   # a reminder, not a design flaw
+    score = 100 - 100 * len(counted) / (n * 2)
     return {"score": max(0, round(score)), "issues": issues, "slides": len(deck.slides),
             "body_font_avg": round(sum(sizes) / len(sizes), 1), "body_font_min": min(sizes),
             "sparse": sum(1 for i in issues if i["kind"] == "sparse")}

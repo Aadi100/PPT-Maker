@@ -115,10 +115,32 @@ def build_deck(req: GenerateRequest, provider: Provider, image_source: img_mod.I
     deck = Deck(id=deck_id or uuid.uuid4().hex[:12], title=outline.title, subtitle=outline.subtitle,
                 language=req.language, theme=req.theme, tone=req.tone, audience=req.audience, slides=slides)
     deck = normalize(deck, images=req.images and image_source.name != "none")
+    guard_facts(deck, req)
     if req.images:
         progress("Finding images", 0.7)
         add_images(deck, image_source, deck_dir, progress)
     return deck, usage
+
+
+def guard_facts(deck: Deck, req: GenerateRequest) -> Deck:
+    """Keep made-up facts off topic-only decks: no invented chart sources, no invented people's names.
+    The cover slide always carries the deck title."""
+    if deck.slides and deck.slides[0].layout == "title" and deck.title:
+        deck.slides[0].title = deck.title
+    if req.source_text.strip():
+        deck.from_source = True
+        return deck
+    deck.from_source = False
+    topic = req.topic.lower()
+    placeholder = "[نام]" if req.language == "ur" else "[Name]"
+    for s in deck.slides:
+        if s.chart:
+            s.chart.source = ""
+        if s.layout == "team":
+            for it in s.items:
+                if it.title and it.title.lower() not in topic:
+                    it.title = placeholder
+    return deck
 
 
 def rewrite_slide(deck: Deck, index: int, instruction: str, provider: Provider) -> tuple[Slide, Usage]:

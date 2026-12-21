@@ -128,6 +128,7 @@ class Deck(BaseModel):
     brand: Optional[BrandKit] = None
     watermark: bool = False
     sources: list[str] = Field(default_factory=list)
+    from_source: bool = True    # False: made from a topic only, so any numbers are examples
 
     @property
     def rtl(self) -> bool:

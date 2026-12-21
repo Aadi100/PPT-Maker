@@ -324,3 +324,32 @@ def test_ai_quality_check_script_runs_offline(tmp_path, monkeypatch):
     r2 = subprocess.run([sys.executable, "scripts/ai_quality_check.py"], cwd=root, env=env, capture_output=True,
                         text=True, timeout=60)
     assert r2.returncode == 2 and "mock" in r2.stdout                     # refuses to run without a real AI
+
+
+def test_topic_only_decks_get_no_invented_sources_or_names(tmp_path):
+    from app.generator import guard_facts
+    from app.models import Chart, ChartSeries, Item
+    from app import quality
+    d = Deck(title="Acme pitch", slides=[
+        Slide(layout="title", title="A long sentence instead of the title"),
+        Slide(layout="chart", title="Traction", chart=Chart(categories=["Q1", "Q2"], series=[ChartSeries(values=[1, 2])],
+                                                           source="Internal data 2025")),
+        Slide(layout="team", title="Team", items=[Item(title="Ali Khan", text="CEO"), Item(title="Sara", text="CTO")]),
+        Slide(layout="closing", title="Thanks")])
+    guard_facts(d, GenerateRequest(topic="Acme pitch with Sara as CTO"))
+    assert d.slides[0].title == "Acme pitch" and d.slides[1].chart.source == ""
+    assert [it.title for it in d.slides[2].items] == ["[Name]", "Sara"] and d.from_source is False
+    q = quality.report(d, tmp_path, tmp_path)
+    assert any(i["kind"] == "example_figures" and i["slide"] == 2 for i in q["issues"])
+    d2 = Deck(title="x", slides=[Slide(layout="chart", title="c", chart=Chart(categories=["a"], series=[ChartSeries(values=[1])], source="Report"))])
+    guard_facts(d2, GenerateRequest(source_text="Some document text"))
+    assert d2.slides[0].chart.source == "Report" and d2.from_source
+
+
+def test_prompts_ask_for_example_figures_and_short_urdu_text():
+    from app import prompts
+    ol = {"title": "t", "slides": [{"title": "a", "layout": "stats", "points": []}]}
+    p = prompts.slides_prompt(ol, [0], "ur", "professional", "normal", "", "")
+    assert "example values" in p and "at most 9 words" in p
+    p2 = prompts.slides_prompt(ol, [0], "en", "professional", "normal", "a real document", "")
+    assert "example values" not in p2 and "at most 12 words" in p2

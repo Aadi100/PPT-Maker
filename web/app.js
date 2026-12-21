@@ -526,7 +526,7 @@ async function runCheck() {
     $("#scoreRing").style.setProperty("--p", q.score); $("#scoreRing").textContent = q.score;
     $("#scoreTitle").textContent = q.issues.length ? (LANG.cur === "ur" ? tr("{n} things to look at", { n: q.issues.length }) : `${q.issues.length} thing${q.issues.length > 1 ? "s" : ""} to look at`) : "Ready to present";
     $("#issues").innerHTML = q.issues.length ? "" : `<p class="small muted">${ic("circle-check", "icon icon-sm")} No problems found on any slide.</p>`;
-    q.issues.slice(0, 12).forEach((it) => { const b = document.createElement("button"); b.className = "issue"; b.innerHTML = `<b>${LANG.cur === "ur" ? "سلائیڈ " + it.slide : "Slide " + it.slide}</b><span>${esc(it.message)}</span>`; b.onclick = () => select(it.slide - 1); $("#issues").append(b); });
+    q.issues.slice(0, 12).forEach((it) => { const b = document.createElement("button"); b.className = "issue"; b.innerHTML = `<b>${LANG.cur === "ur" ? "سلائیڈ " + it.slide : "Slide " + it.slide}</b><span>${esc(it.kind === "small_text" && LANG.cur === "ur" ? tr("Text is small; it may be hard to read.") : tr(it.message))}</span>`; b.onclick = () => select(it.slide - 1); $("#issues").append(b); });
   } catch { /* the check is a helper; ignore failures */ }
 }
 $("#qGo").onclick = async () => { await ED.flush(); runCheck(); };

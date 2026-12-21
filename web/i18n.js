@@ -143,6 +143,12 @@ const UR = {
   "Before you brought back an earlier version": "پرانا نسخہ واپس لانے سے پہلے", "Saved copy": "محفوظ نقل", "Bring back": "واپس لائیں",
   "No earlier versions yet.": "ابھی کوئی پرانا نسخہ نہیں۔", "Today, {n}": "آج، {n}", "Bringing back that version…": "وہ نسخہ واپس لایا جا رہا ہے…",
   "Earlier version is back. The version you had is saved in History.": "پرانا نسخہ واپس آ گیا۔ آپ کا پچھلا نسخہ تاریخچے میں محفوظ ہے۔",
+  // deck check messages
+  "Too much text for this slide; split it or cut words.": "اس سلائیڈ پر بہت زیادہ متن ہے؛ اسے دو حصوں میں بانٹیں یا الفاظ کم کریں۔",
+  "Text is small; it may be hard to read.": "متن چھوٹا ہے؛ پڑھنا مشکل ہو سکتا ہے۔", "Lots of empty space on this slide.": "اس سلائیڈ پر بہت خالی جگہ ہے۔",
+  "Another slide has the same title.": "ایک اور سلائیڈ کا بھی یہی عنوان ہے۔", "No speaker notes.": "بولنے کے نوٹس نہیں۔",
+  "The title is long; aim for one line.": "عنوان لمبا ہے؛ ایک سطر میں رکھیں۔",
+  "These figures are examples, since the deck was made from a topic. Replace them with your own before presenting.": "یہ اعداد مثال کے طور پر ہیں کیونکہ پریزنٹیشن موضوع سے بنی ہے۔ پیش کرنے سے پہلے اپنے اصل اعداد لگائیں۔",
 };
 const LANG = { cur: localStorage.getItem("rs-ui") === "ur" ? "ur" : "en" };
 function tr(en, vars) {

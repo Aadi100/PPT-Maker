@@ -19,6 +19,21 @@ TONE_RULE = {
     "simple": "Tone: very simple words, short sentences, for beginners or students.",
 }
 
+# Urdu script runs about a third longer than English on a slide, so it gets fewer words.
+URDU_DETAIL_RULE = {
+    "brief": "Bullets: 2-3 per slide, at most 7 words each. Card and step text: at most 8 words.",
+    "normal": "Bullets: 3-4 per slide, at most 9 words each. Card and step text: at most 10 words.",
+    "detailed": "Bullets: 4-5 per slide, at most 12 words each. Card and step text: at most 12 words.",
+}
+
+NO_SOURCE_RULE = ("There is no source document. Do not invent real statistics, survey results, studies, sources "
+                  "or names of real people. If a slide's layout needs numbers (stats, chart, pricing, table), give "
+                  "clearly marked example values (start each label with 'e.g.' or its equivalent in the deck's "
+                  "language) and leave chart.source empty. On a team slide use roles only, with the name "
+                  "written as [Name].")
+
+TITLE_RULE = "Slide titles: at most 10 words (Urdu at most 9). The first slide's title is the deck title."
+
 DETAIL_RULE = {
     "brief": "Bullets: 2-3 per slide, at most 8 words each.",
     "normal": "Bullets: 3-5 per slide, at most 12 words each.",
@@ -54,6 +69,9 @@ def outline_prompt(topic: str, source: str, n: int, language: str, tone: str, au
         lines = "\n".join(f"{i + 1}. {t} ({lay})" for i, (t, lay) in enumerate(structure))
         parts.append("Follow this proven structure slide by slide. Keep each layout; adapt each title to the "
                      f"topic and fill it with real content for it:\n{lines}")
+        if not source:
+            parts.append("Where a layout needs facts you don't have (numbers, people), plan example content "
+                         "and say so in its points.")
     parts.append(f"""Exactly {n} slides. Slide 1 layout is "title"; the last is "closing".
 JSON shape: {{"title": str, "subtitle": str, "slides": [{{"title": str, "layout": str, "points": [str]}}]}}
 "points" are 1-5 short notes on what the slide will say.""")
@@ -91,13 +109,16 @@ def slides_prompt(outline: dict, indices: list[int], language: str, tone: str, d
         "Full outline (for context): " + json.dumps(
             [s["title"] for s in outline["slides"]], ensure_ascii=False),
         "Write these slides in full: " + json.dumps(want, ensure_ascii=False),
-        LANG_RULE[language], TONE_RULE.get(tone, TONE_RULE["professional"]), DETAIL_RULE[detail],
+        LANG_RULE[language], TONE_RULE.get(tone, TONE_RULE["professional"]),
+        (URDU_DETAIL_RULE if language == "ur" else DETAIL_RULE)[detail], TITLE_RULE,
         SLIDE_SHAPE,
     ]
     if audience:
         parts.append(f"Audience: {audience}")
     if source:
         parts.append(f"<source>\n{source}\n</source>")
+    else:
+        parts.append(NO_SOURCE_RULE)
     parts.append('JSON shape: {"slides": [ ...one object per requested slide, same order... ]}')
     return "\n".join(parts)
 
