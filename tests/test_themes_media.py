@@ -175,11 +175,14 @@ def test_no_video_when_turned_off(tmp_path, monkeypatch, settings):
 def test_theme_gallery_api(settings):
     from app.main import create_app
     c = TestClient(create_app(settings))
-    j = c.get("/api/themes/gallery").json()
+    j = c.get("/api/themes/gallery").json()            # designed templates only, art ones first
+    assert j["total"] >= 45 and j["items"][0]["art"] and all(t["preview"] for t in j["items"])
+    assert c.get("/api/themes/gallery", params={"q": "neon"}).json()["total"] >= 2
+    j = c.get("/api/themes/gallery", params={"kind": "colors"}).json()
     assert j["total"] >= 1000 and len(j["items"]) == 60
-    j = c.get("/api/themes/gallery", params={"mode": "dark", "family": "green", "limit": 120}).json()
+    j = c.get("/api/themes/gallery", params={"kind": "colors", "mode": "dark", "family": "green", "limit": 120}).json()
     assert j["total"] > 20 and all(t["dark"] and t["family"] == "green" for t in j["items"])
-    assert c.get("/api/themes/gallery", params={"q": "neela modern"}).json()["items"][0]["family"] == "blue"
+    assert c.get("/api/themes/gallery", params={"kind": "colors", "q": "neela modern"}).json()["items"][0]["family"] == "blue"
     t = c.post("/api/themes/custom", json={"primary": "#0F766E", "style": "dots"}).json()
     assert t["key"].startswith("x-") and c.get("/api/themes/info", params={"key": t["key"]}).status_code == 200
     assert c.post("/api/themes/custom", json={"primary": "blue"}).status_code == 400

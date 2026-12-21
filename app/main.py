@@ -949,7 +949,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/themes/gallery")
     def theme_gallery(q: str = "", family: str = "", mode: str = "", style: str = "", font: str = "",
-                      offset: int = 0, limit: int = 60, kind: str = "colors"):
+                      offset: int = 0, limit: int = 60, kind: str = "templates"):
         if kind == "templates":     # the designed templates, art ones first, each with a real preview
             items = list_themes()
             words = [w for w in q.lower().split() if w]
@@ -1041,6 +1041,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     web = ROOT / "web"
     if web.exists():
+        from . import __version__ as _ver
+        _index = (web / "index.html").read_text(encoding="utf-8").replace("__V__", _ver)
+
+        @app.get("/", include_in_schema=False)
+        def index_page():
+            # the page names its scripts and styles with the version, so a browser never mixes an old
+            # script with a new page after an update
+            return Response(_index, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+        @app.middleware("http")
+        async def revalidate_assets(request, call_next):
+            resp = await call_next(request)
+            if request.url.path.endswith((".js", ".css", ".html", ".svg")):
+                resp.headers["Cache-Control"] = "no-cache"
+            return resp
+
         app.mount("/", StaticFiles(directory=str(web), html=True), name="web")
     return app
 

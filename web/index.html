@@ -7,7 +7,7 @@
 <meta name="description" content="Turn a topic, PDF or Word file into a real, editable PowerPoint deck in English, Urdu or Roman Urdu.">
 <meta name="theme-color" content="#2f3c9e">
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=__V__">
 <script>(function(){var t=localStorage.getItem("rs-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})()</script>
 </head>
 <body>
@@ -269,9 +269,6 @@
     </header>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-gtab="gallery" aria-selected="true"><svg class="icon icon-sm"><use href="/icons.svg#i-layout-grid"/></svg>Templates</button>
-      <button class="tab" role="tab" data-gtab="colors" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Colour styles</button>
-      <button class="tab" role="tab" data-gtab="describe" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-type"/></svg>Describe it</button>
-      <button class="tab" role="tab" data-gtab="build" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Build your own</button>
       <button class="tab" role="tab" data-gtab="saved" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-heart"/></svg>Saved</button>
     </div>
     <div class="gal-body">
@@ -345,8 +342,8 @@
 </div>
 <div id="dropOverlay" class="drop-overlay hidden">Drop your file to make slides from it</div>
 <div id="toasts" aria-live="polite"></div>
-<script src="/i18n.js"></script>
-<script src="/app.js"></script>
-<script src="/themes.js"></script>
+<script src="/i18n.js?v=__V__"></script>
+<script src="/app.js?v=__V__"></script>
+<script src="/themes.js?v=__V__"></script>
 </body>
 </html>

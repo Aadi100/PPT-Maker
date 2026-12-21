@@ -148,14 +148,15 @@ function galTab(name) {
 }
 function paintSaved() {
   const grid = $("#galSaved"); grid.innerHTML = "";
-  const f = favs(), rec = JSON.parse(localStorage.getItem("rs-recent-themes") || "[]");
+  const isTpl = (t) => THEMES.some((x) => x.key === t.key);      // old colour themes are no longer offered
+  const f = favs().filter(isTpl), rec = JSON.parse(localStorage.getItem("rs-recent-themes") || "[]").filter(isTpl);
   const sec = (label, list) => {
     if (!list.length) return;
     const h = document.createElement("h3"); h.className = "section-title"; h.style.gridColumn = "1/-1"; h.textContent = tr(label); grid.append(h);
     list.forEach((t) => grid.append(tile(t)));
   };
   sec("Saved", f); sec("Used lately", rec);
-  if (!f.length && !rec.length) grid.innerHTML = `<p class="muted small" style="grid-column:1/-1;padding:24px 0">${tr("Tap the heart on any theme to keep it here.")}</p>`;
+  if (!f.length && !rec.length) grid.innerHTML = `<p class="muted small" style="grid-column:1/-1;padding:24px 0">${tr("Tap the heart on any template to keep it here.")}</p>`;
 }
 
 async function describe() {
@@ -210,8 +211,9 @@ function segInit(id, onChange) {
 
 function openGallery(currentKey, onPick) {
   GAL.onPick = onPick; GAL.pick = themeOf(currentKey);
-  $("#galPickName").textContent = GAL.pick ? GAL.pick.name : ""; $("#galUse").disabled = !GAL.pick;
+  $("#galPickName").textContent = GAL.pick ? GAL.pick.name : tr("Pick a template"); $("#galUse").disabled = !GAL.pick;
   $("#galPickPrev").innerHTML = GAL.pick ? miniSlide(GAL.pick, "Aa") : "";
+  if (GAL.tab !== "saved") GAL.tab = "gallery";      // only designed templates are offered now
   $("#galDlg").showModal(); galTab(GAL.tab);
   setTimeout(() => $("#galQ").focus(), 50);
 }

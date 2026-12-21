@@ -18,7 +18,7 @@ const UR = {
   "Used lately": "حال ہی میں استعمال", "Save theme": "تھیم محفوظ کریں", "Remove from saved": "محفوظ سے ہٹائیں",
   "Removed from saved themes": "محفوظ تھیمز سے ہٹا دی گئی", "Saved. Find it under Saved.": "محفوظ ہو گئی۔ \"محفوظ\" میں دیکھیں۔",
   "Colours taken from your picture.": "رنگ آپ کی تصویر سے لیے گئے۔", "My theme": "میری تھیم", "Custom theme": "اپنی تھیم",
-  "Browse all themes…": "تمام تھیمز دیکھیں…", "Theme set: {n}": "تھیم لگ گئی: {n}", "Browse all templates…": "تمام ٹیمپلیٹس دیکھیں…", "Template set: {n}": "ٹیمپلیٹ لگ گیا: {n}", "A template picked for your topic": "آپ کے موضوع کے لیے چنا گیا ٹیمپلیٹ",
+  "Browse all themes…": "تمام تھیمز دیکھیں…", "Theme set: {n}": "تھیم لگ گئی: {n}", "Browse all templates…": "تمام ٹیمپلیٹس دیکھیں…", "Template set: {n}": "ٹیمپلیٹ لگ گیا: {n}", "Pick a template": "ٹیمپلیٹ چنیں", "This is a quick sketch. Your download has the full template design. Install LibreOffice on the server to see the real slides here.": "یہ صرف ایک خاکہ ہے۔ ڈاؤن لوڈ میں پورا ٹیمپلیٹ ڈیزائن ہے۔ اصل سلائیڈز یہاں دیکھنے کے لیے سرور پر LibreOffice انسٹال کریں۔", "Tap the heart on any template to keep it here.": "کسی ٹیمپلیٹ کا دل دبائیں تاکہ وہ یہاں رہے۔", "A template picked for your topic": "آپ کے موضوع کے لیے چنا گیا ٹیمپلیٹ",
   "Templates": "ٹیمپلیٹس", "Colour styles": "رنگوں کے انداز", "Use this template": "یہ ٹیمپلیٹ لگائیں",
   "Art templates": "آرٹ ٹیمپلیٹس", "Clean templates": "سادہ ٹیمپلیٹس", "{n} templates": "{n} ٹیمپلیٹس",
   "{n} colour styles": "{n} رنگوں کے انداز", "Nothing matches. Try fewer filters or other words.": "کچھ نہیں ملا۔ کم فلٹر یا دوسرے الفاظ آزمائیں۔",

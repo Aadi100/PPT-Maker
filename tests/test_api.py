@@ -413,3 +413,19 @@ def test_old_decks_are_redrawn_after_an_update(client, app):
     assert client.get(f"/api/decks/{did}/export.pptx").status_code == 200
     assert (d / "built-with.txt").read_text().strip() == __version__
     assert (d / "deck.pptx").stat().st_mtime_ns != first
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice not installed")
+def test_slide_pictures_without_poppler(tmp_path, monkeypatch):
+    """On Windows there is usually no pdftoppm: the slide pictures come from pypdfium2 instead."""
+    from app import export
+    from app.models import Deck, Slide
+    from app.render_pptx import render_pptx
+    deck = Deck(id="t", title="Clean water", theme="neonnight", slides=[Slide(layout="title", title="Clean water"),
+                                                                       Slide(layout="bullets", title="Why", bullets=["One", "Two"])])
+    pptx = render_pptx(deck, tmp_path, tmp_path / "cache", tmp_path / "d.pptx")
+    pdf = export.pptx_to_pdf(pptx, tmp_path / "d.pdf")
+    real = shutil.which
+    monkeypatch.setattr(export.shutil, "which", lambda n: None if n == "pdftoppm" else real(n))
+    pngs = export.pdf_to_pngs(pdf, tmp_path / "png", 320)
+    assert [p.name for p in pngs] == ["slide-1.png", "slide-2.png"]

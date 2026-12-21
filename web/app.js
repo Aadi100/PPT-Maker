@@ -365,7 +365,11 @@ async function previewFailed() {
 function renderCanvas() {
   const s = ED.deck.slides[ED.cur]; const c = $("#canvas");
   $("#slideBadge").textContent = `${tr("Slide {n} of {m}", { n: ED.cur + 1, m: ED.deck.slides.length })} · ${tr(LAYOUTS[s.layout] || s.layout)}`;
-  if (ED.noPreview) { c.innerHTML = `<div class="fb">${slideHTML(s, ED.cur)}</div>`; return; }
+  if (ED.noPreview) {
+    // without LibreOffice on the server only a text sketch can be drawn here; the download has the full design
+    c.innerHTML = `<div class="fb">${slideHTML(s, ED.cur)}</div><div class="nopv">${ic("eye", "icon icon-sm")}<span>${esc(tr("This is a quick sketch. Your download has the full template design. Install LibreOffice on the server to see the real slides here."))}</span></div>`;
+    return;
+  }
   if (!$("#canvasImg")) c.innerHTML = `<img id="canvasImg" alt=""><div class="veil hidden" id="veil">${ic("loader-circle", "icon icon-sm spin")}Updating preview</div>`;
   const img = $("#canvasImg"), url = previewURL(ED.cur + 1);
   img.alt = `Slide ${ED.cur + 1}: ${s.title}`;

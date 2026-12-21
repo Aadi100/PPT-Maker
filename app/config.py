@@ -156,7 +156,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         pixabay_key=os.environ.get("PIXABAY_API_KEY", ""),
         videos_enabled=_bool("RS_VIDEOS_ENABLED", True),
         max_videos=_int("RS_MAX_VIDEOS", 2),
-        soffice_bin=os.environ.get("RS_SOFFICE", "soffice"),
+        soffice_bin=os.environ.get("RS_SOFFICE", "") or find_soffice(),
         max_parallel_jobs=_int("RS_MAX_PARALLEL_JOBS", 2),
         previews=_bool("RS_PREVIEWS", True),
         accounts_db=_shared("ACCOUNTS_DB"),
@@ -175,3 +175,19 @@ def load_settings(env_file: Path | None = None) -> Settings:
         admin_emails={e.strip().lower() for e in os.environ.get("RS_ADMIN_EMAILS", "").split(",") if e.strip()},
         allow_signup=_bool("RS_ALLOW_SIGNUP", True),
     )
+
+
+def find_soffice() -> str:
+    """LibreOffice's command, also where the Windows and macOS installers put it without adding it to PATH."""
+    import shutil
+    for name in ("soffice", "libreoffice"):
+        if shutil.which(name):
+            return name
+    cands = []
+    for root in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")):
+        cands.append(os.path.join(root, "LibreOffice", "program", "soffice.exe"))
+    cands.append("/Applications/LibreOffice.app/Contents/MacOS/soffice")
+    for c in cands:
+        if os.path.exists(c):
+            return c
+    return "soffice"

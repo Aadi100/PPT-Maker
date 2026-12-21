@@ -162,5 +162,11 @@ RADIXYN_ACCOUNTS_DB=data/accounts.db
 .venv\Scripts\python -m uvicorn app.main:app --port 8080
 ```
 
-Open http://localhost:8080 in your browser. Stop it with Ctrl+C. Without LibreOffice the PDF download is off and
-the editor draws simple slide previews; install LibreOffice and poppler for the exact previews and PDF.
+Open http://localhost:8080 in your browser. Stop it with Ctrl+C.
+
+**To see the templates' designs in the editor, install LibreOffice** (free, from libreoffice.org, the normal
+Windows installer). The app finds it in `C:\Program Files\LibreOffice` by itself; nothing else is needed, because
+the slide pictures are made with `pypdfium2`, which `pip install -r requirements.txt` adds. Without LibreOffice
+the editor only draws a quick text sketch of each slide and the PDF download is off; the PowerPoint download
+always has the full design. After installing it, or after any `git pull`, stop the server with Ctrl+C, run
+`.venv\Scripts\pip install -r requirements.txt`, and start it again.
