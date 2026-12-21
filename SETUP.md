@@ -141,3 +141,19 @@ save. Run the check:
 
 The report is in `data\reports\ai-quality-<date>\`. On Windows the slides use your real Office fonts. Icons are
 drawn as simple rings unless the Cairo library is installed, which doesn't affect the AI report.
+
+### Running the web app on a Windows PC (for trying it out)
+In the PPT-Maker folder, set these lines in `.env`, then start it:
+
+```
+RS_BASE_URL=http://localhost:8080
+RS_DATA_DIR=data
+RADIXYN_ACCOUNTS_DB=data/accounts.db
+```
+
+```
+.venv\Scripts\python -m uvicorn app.main:app --port 8080
+```
+
+Open http://localhost:8080 in your browser. Stop it with Ctrl+C. Without LibreOffice the PDF download is off and
+the editor draws simple slide previews; install LibreOffice and poppler for the exact previews and PDF.

@@ -9,6 +9,8 @@ A user dict here always has "id": the key the slide maker's own tables use ("u<n
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import hashlib
 import json
 import uuid
@@ -44,6 +46,7 @@ class Accounts:
     def __init__(self, db: DB, settings: Settings):
         self.db = db
         self.s = settings
+        Path(settings.accounts_db_path).parent.mkdir(parents=True, exist_ok=True)   # e.g. a fresh Windows PC
         self.shared = SharedAccounts(settings.accounts_db_path, settings.secret_key, settings.admin_emails)
 
     # ----- turning shared users into slide-maker users -----
