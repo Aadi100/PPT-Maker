@@ -87,8 +87,8 @@
 
     <aside class="theme-panel c-theme card card-pad" aria-labelledby="h-theme">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 id="h-theme" class="label" style="font-size:15px">Design template</h2><span class="xs subtle" id="themeName"></span></div>
-      <div class="theme-preview" style="margin-top:12px"><img id="thPrev1" alt="Cover slide in the chosen theme"><div id="thPrevMini" class="hidden"></div><div class="row2"><img id="thPrev2" alt="Content slide in the chosen theme"><div class="xs subtle" style="align-self:center">Every slide is real PowerPoint: text, charts and tables you can edit.</div></div></div>
-      <div class="theme-grid" id="themes" role="group" aria-label="Themes"></div>
+      <div class="theme-preview" style="margin-top:12px"><img id="thPrev1" alt="Cover slide in the chosen template"><div id="thPrevMini" class="hidden"></div><div class="row2"><img id="thPrev2" alt="Content slide in the chosen template"><div class="xs subtle" style="align-self:center">Every slide is real PowerPoint: text, charts and tables you can edit.</div></div></div>
+      <div class="theme-grid" id="themes" role="group" aria-label="Templates"></div>
       <button class="btn btn-secondary" id="browseThemes" style="width:100%;margin-top:14px"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Browse all templates</button>
     </aside>
   </div>
@@ -264,11 +264,12 @@
 <dialog id="galDlg" class="dlg-gallery" aria-labelledby="galTitle">
   <div class="gal">
     <header class="gal-head">
-      <div><h2 id="galTitle">Themes</h2><p class="small muted" id="galSub">Ready themes, or build your own.</p></div>
+      <div><h2 id="galTitle">Templates</h2><p class="small muted" id="galSub">Designed templates. Each one has its own cover, agenda, section and photo slides.</p></div>
       <button class="btn btn-ghost btn-icon" id="galClose" aria-label="Close"><svg class="icon"><use href="/icons.svg#i-x"/></svg></button>
     </header>
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" data-gtab="gallery" aria-selected="true"><svg class="icon icon-sm"><use href="/icons.svg#i-layout-grid"/></svg>Gallery</button>
+      <button class="tab" role="tab" data-gtab="gallery" aria-selected="true"><svg class="icon icon-sm"><use href="/icons.svg#i-layout-grid"/></svg>Templates</button>
+      <button class="tab" role="tab" data-gtab="colors" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Colour styles</button>
       <button class="tab" role="tab" data-gtab="describe" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-type"/></svg>Describe it</button>
       <button class="tab" role="tab" data-gtab="build" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Build your own</button>
       <button class="tab" role="tab" data-gtab="saved" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-heart"/></svg>Saved</button>
@@ -276,14 +277,14 @@
     <div class="gal-body">
       <div data-gpanel="gallery">
         <div class="gal-tools">
-          <div class="gal-search"><svg class="icon icon-sm"><use href="/icons.svg#i-search"/></svg><input class="input" id="galQ" type="search" placeholder="Search: ocean, luxury, dark, school, سبز…" aria-label="Search themes"></div>
+          <div class="gal-search"><svg class="icon icon-sm"><use href="/icons.svg#i-search"/></svg><input class="input" id="galQ" type="search" placeholder="Search: neon, glass, waves, corporate, dark…" aria-label="Search templates"></div>
           <div class="seg" id="galMode" data-value="" style="width:auto"><button type="button" data-v="" aria-pressed="true">All</button><button type="button" data-v="light" aria-pressed="false">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div>
           <select class="select" id="galStyle" aria-label="Slide style" style="width:auto"></select>
           <select class="select" id="galFont" aria-label="Font" style="width:auto"></select>
         </div>
         <div class="gal-fams" id="galFam" role="group" aria-label="Colour"></div>
         <div class="gal-count xs subtle" id="galCount"></div>
-        <div class="gal-grid" id="galGrid" role="listbox" aria-label="Themes"></div>
+        <div class="gal-grid" id="galGrid" role="listbox" aria-label="Templates"></div>
         <div style="display:flex;justify-content:center;padding:16px 0 4px"><button class="btn btn-secondary hidden" id="galMore">Show more</button></div>
       </div>
       <div data-gpanel="describe" class="hidden">
@@ -313,7 +314,7 @@
     </div>
     <footer class="gal-foot">
       <div class="gal-pick"><div id="galPickPrev" class="gal-pick-prev"></div><div><span class="xs subtle">Selected</span><br><b class="small" id="galPickName"></b></div></div>
-      <button class="btn btn-primary" id="galUse" disabled><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg>Use this theme</button>
+      <button class="btn btn-primary" id="galUse" disabled><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg>Use this template</button>
     </footer>
   </div>
 </dialog>

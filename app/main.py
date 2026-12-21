@@ -346,6 +346,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ctx.acc.add_ai_cost(user, usage.calls, usage.cost_usd)
             progress("Building the PowerPoint file", 0.88)
             render_pptx(deck, ddir, ctx.s.cache_dir, ddir / "deck.pptx")
+            from . import __version__ as _v
+            (ddir / "built-with.txt").write_text(_v, encoding="utf-8")
             progress("Drawing slide previews", 0.94)
             draw_previews(deck_id)
             ctx.db.x("UPDATE decks SET title=?, status='ready', slides=?, updated_at=? WHERE id=?",
@@ -529,6 +531,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ctx.store.checkpoint(new_id, "first_draft")
             ctx.acc.add_ai_cost(user, usage.calls, usage.cost_usd)
             render_pptx(deck, ndir, ctx.s.cache_dir, ndir / "deck.pptx")
+            from . import __version__ as _v
+            (ndir / "built-with.txt").write_text(_v, encoding="utf-8")
             draw_previews(new_id)
             ctx.db.x("UPDATE decks SET title=?, status='ready', slides=?, updated_at=? WHERE id=?",
                      (deck.title[:200], len(deck.slides), now(), new_id))
@@ -642,11 +646,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------- export ----------------
     def ensure_pptx(deck_id: str) -> Path:
+        """The deck's .pptx, drawn again when it was made by an older version, so an update's new designs
+        reach decks made before it (with their PDF and slide images)."""
+        from . import __version__
         d = ctx.store.dir(deck_id)
         p = d / "deck.pptx"
+        stamp = d / "built-with.txt"
         with ctx.deck_locks[deck_id]:
+            old = stamp.read_text(encoding="utf-8").strip() if stamp.exists() else ""
+            if p.exists() and old != __version__:
+                import shutil as _sh
+                for f in (p, d / "deck.pdf"):
+                    f.unlink(missing_ok=True)
+                _sh.rmtree(d / "preview", ignore_errors=True)
             if not p.exists():
                 render_pptx(ctx.store.load(deck_id), d, ctx.s.cache_dir, p)
+                stamp.write_text(__version__, encoding="utf-8")
         return p
 
     def safe_name(title: str) -> str:
@@ -688,6 +703,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ddir = ctx.store.dir(deck_id)
         d = ddir / "preview"
         import shutil as _sh
+        from . import __version__
+        stamp = ddir / "built-with.txt"
+        if (ddir / "deck.json").exists() and (not stamp.exists() or stamp.read_text(encoding="utf-8").strip() != __version__):
+            try:
+                ensure_pptx(deck_id)        # made by an older version: draw it again with today's designs
+            except FileNotFoundError:
+                return 0
         for _attempt in range(3):
             if d.exists() and any(d.glob("slide-*.png")):
                 return len(list(d.glob("slide-*.png")))
@@ -927,10 +949,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/themes/gallery")
     def theme_gallery(q: str = "", family: str = "", mode: str = "", style: str = "", font: str = "",
-                      offset: int = 0, limit: int = 60):
+                      offset: int = 0, limit: int = 60, kind: str = "colors"):
+        if kind == "templates":     # the designed templates, art ones first, each with a real preview
+            items = list_themes()
+            words = [w for w in q.lower().split() if w]
+            if words:
+                items = [t for t in items if all(w in (t["name"] + " " + " ".join(t["tags"]) + " " + t["art"]).lower()
+                                                 for w in words)]
+            if mode in ("light", "dark"):
+                items = [t for t in items if t["dark"] == (mode == "dark")]
+            return {"total": len(items), "items": items[offset:offset + max(1, min(limit, 120))],
+                    "combinations": themegen.options()["combinations"]}
         if not gallery_cache:
             gallery_cache.extend(themegen.presets())
-        items = list_themes() + gallery_cache if not (q or family or style or font) else gallery_cache
+        items = gallery_cache
         words = [w for w in q.lower().split() if w]
         if words:
             d = themegen.describe(q, limit=60)

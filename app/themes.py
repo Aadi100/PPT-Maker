@@ -249,8 +249,18 @@ def list_themes() -> list[dict]:
     return [{"key": t.key, "name": t.name, "dark": t.dark, "bg": t.bg, "surface": t.surface, "text": t.text,
              "muted": t.muted, "primary": t.primary, "accent": t.accent, "accent2": t.accent2,
              "heading_font": t.heading_font, "body_font": t.body_font, "style": t.style, "bg2": t.bg2,
-             "cards": t.cards, "family": "featured", "tags": ["featured", "dark" if t.dark else "light"]}
+             "cards": t.cards, "family": "featured", "art": t.art, "group": "art" if t.art else "clean",
+             "preview": True, "tags": ["featured", "dark" if t.dark else "light"] + ([ART_WORDS.get(t.art, t.art)]
+                                                                                  if t.art else [])}
             for t in THEMES.values()]
+
+
+# words people search with, for each kind of artwork
+ART_WORDS = {"orb": "sphere 3d glass planet", "network": "network lines tech data", "waves": "waves ribbon holographic",
+             "neon": "neon light glow night event", "slant": "photo diagonal corporate", "frame": "frame box minimal",
+             "confetti": "shapes fun colourful party", "mesh": "gradient mesh soft photo", "layers": "paper waves nature",
+             "rings": "rings circles elegant", "halftone": "dots pop print bold", "glass": "glass frosted gradient",
+             "bands": "stripes corporate bold", "grid": "grid tech launch futuristic"}
 
 
 def theme_info(key: str) -> dict:

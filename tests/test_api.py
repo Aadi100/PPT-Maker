@@ -399,3 +399,17 @@ def test_history_is_capped(tmp_path):
     v = st.versions("abc123")
     assert len(v) == HISTORY_MAX and v[0]["title"] == f"v{HISTORY_MAX + 4}"
     assert not st.checkpoint("abc123", "edit", min_gap=600)
+
+
+def test_old_decks_are_redrawn_after_an_update(client, app):
+    """A deck made by an older version is drawn again with today's designs the next time it is opened."""
+    from app import __version__
+    did = make_deck(client, theme="neonnight")
+    d = app.state.ctx.store.dir(did)
+    assert (d / "built-with.txt").read_text().strip() == __version__
+    first = (d / "deck.pptx").stat().st_mtime_ns
+    (d / "built-with.txt").write_text("1.0.0")
+    time.sleep(0.01)
+    assert client.get(f"/api/decks/{did}/export.pptx").status_code == 200
+    assert (d / "built-with.txt").read_text().strip() == __version__
+    assert (d / "deck.pptx").stat().st_mtime_ns != first

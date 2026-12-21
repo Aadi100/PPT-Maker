@@ -33,6 +33,9 @@ const mixHex = (a, b, t) => {
 
 /* A small slide drawn in CSS: title, accent shapes in the theme's style, and three cards. */
 function miniSlide(t, title = "Your big idea", opts = {}) {
+  // designed templates have real rendered covers: show those, not a drawing
+  if (t.preview || (typeof THEMES !== "undefined" && THEMES.some((x) => x.key === t.key)))
+    return `<div class="mini mini-img" aria-hidden="true"><img src="/themes/${t.key}-1.jpg" alt="" loading="lazy"></div>`;
   const c = (k) => "#" + t[k], bg2 = t.bg2 ? "#" + t.bg2 : "";
   const bs = t.bg_style || t.background || "solid";
   const back = bs === "gradient" && bg2 ? `linear-gradient(125deg, ${c("bg")} 0%, ${bg2} 100%)`
@@ -61,7 +64,7 @@ function miniSlide(t, title = "Your big idea", opts = {}) {
 }
 
 /* ---------------- dialog ---------------- */
-const GAL = { pick: null, onPick: null, offset: 0, total: 0, q: "", mode: "", family: "", style: "", font: "", opts: null, custom: null, tab: "gallery" };
+const GAL = { pick: null, onPick: null, offset: 0, total: 0, q: "", mode: "", family: "", style: "", font: "", opts: null, custom: null, tab: "gallery", kind: "templates" };
 const favs = () => { try { return JSON.parse(localStorage.getItem("rs-fav-themes") || "[]"); } catch { return []; } };
 const setFavs = (a) => localStorage.setItem("rs-fav-themes", JSON.stringify(a.slice(0, 60)));
 
@@ -105,23 +108,41 @@ function useTheme() {
 
 async function loadGallery(reset = true) {
   if (reset) { GAL.offset = 0; $("#galGrid").innerHTML = Array.from({ length: 12 }, () => `<div class="gal-tile"><div class="mini skeleton"></div></div>`).join(""); }
-  const p = new URLSearchParams({ q: GAL.q, mode: GAL.mode, family: GAL.family, style: GAL.style, font: GAL.font, offset: GAL.offset, limit: 48 });
+  const p = new URLSearchParams({ q: GAL.q, mode: GAL.mode, family: GAL.family, style: GAL.style, font: GAL.font, offset: GAL.offset, limit: 48, kind: GAL.kind });
   let r;
   try { r = await api(`/api/themes/gallery?${p}`); } catch (e) { toast(e.message, "err"); return; }
   if (reset) $("#galGrid").innerHTML = "";
-  r.items.forEach((t) => $("#galGrid").append(tile(t)));
+  let group = "";
+  r.items.forEach((t) => {
+    if (GAL.kind === "templates" && t.group !== group) {     // headings between art and clean templates
+      group = t.group;
+      const h = document.createElement("div"); h.className = "gal-group";
+      h.innerHTML = `<b>${esc(tr(group === "art" ? "Art templates" : "Clean templates"))}</b><span class="xs subtle">${esc(tr(group === "art" ? "Drawn artwork on every slide: spheres, light trails, waves, glass, grids" : "Calm, type-led designs for reports and business"))}</span>`;
+      $("#galGrid").append(h);
+    }
+    $("#galGrid").append(tile(t));
+  });
   GAL.offset += r.items.length; GAL.total = r.total;
-  $("#galCount").textContent = tr("{n} themes", { n: r.total.toLocaleString() });
-  if (!GAL.q && !GAL.mode && !GAL.family && !GAL.style && !GAL.font && GAL.combos)
-    $("#galSub").textContent = tr("{a} ready themes, or build your own from {b} combinations.", { a: r.total.toLocaleString(), b: GAL.combos.toLocaleString() });
+  $("#galCount").textContent = GAL.kind === "templates" ? tr("{n} templates", { n: r.total }) : tr("{n} colour styles", { n: r.total.toLocaleString() });
+  if (GAL.kind === "templates") $("#galSub").textContent = tr("Designed templates. Each one has its own cover, agenda, section and photo slides.");
+  else if (!GAL.q && !GAL.mode && !GAL.family && !GAL.style && !GAL.font && GAL.combos)
+    $("#galSub").textContent = tr("{a} colour styles for simple decks, or build your own from {b} combinations.", { a: r.total.toLocaleString(), b: GAL.combos.toLocaleString() });
   $("#galMore").classList.toggle("hidden", GAL.offset >= r.total);
-  if (!r.total) $("#galGrid").innerHTML = `<p class="muted small" style="grid-column:1/-1;padding:24px 0">${tr("No themes match. Try fewer filters or other words.")}</p>`;
+  if (!r.total) $("#galGrid").innerHTML = `<p class="muted small" style="grid-column:1/-1;padding:24px 0">${tr("Nothing matches. Try fewer filters or other words.")}</p>`;
 }
 
 function galTab(name) {
   GAL.tab = name;
+  const panel = name === "colors" ? "gallery" : name;
   document.querySelectorAll("#galDlg [data-gtab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.gtab === name)));
-  document.querySelectorAll("#galDlg [data-gpanel]").forEach((p) => p.classList.toggle("hidden", p.dataset.gpanel !== name));
+  document.querySelectorAll("#galDlg [data-gpanel]").forEach((p) => p.classList.toggle("hidden", p.dataset.gpanel !== panel));
+  if (panel === "gallery") {
+    const kind = name === "colors" ? "colors" : "templates";
+    // colour, style and font filters only apply to colour styles
+    ["#galFam", "#galStyle", "#galFont"].forEach((id) => $(id).classList.toggle("hidden", kind === "templates"));
+    $("#galQ").placeholder = tr(kind === "templates" ? "Search: neon, glass, waves, corporate, dark…" : "Search: ocean, luxury, dark, school, سبز…");
+    if (kind !== GAL.kind || !$("#galGrid").children.length) { GAL.kind = kind; loadGallery(); }
+  }
   if (name === "saved") paintSaved();
   if (name === "build") paintBuild();
 }
@@ -192,7 +213,6 @@ function openGallery(currentKey, onPick) {
   $("#galPickName").textContent = GAL.pick ? GAL.pick.name : ""; $("#galUse").disabled = !GAL.pick;
   $("#galPickPrev").innerHTML = GAL.pick ? miniSlide(GAL.pick, "Aa") : "";
   $("#galDlg").showModal(); galTab(GAL.tab);
-  if (!$("#galGrid").children.length) loadGallery();
   setTimeout(() => $("#galQ").focus(), 50);
 }
 

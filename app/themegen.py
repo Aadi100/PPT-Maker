@@ -459,9 +459,9 @@ def auto_pick(topic: str, audience: str = "", tone: str = "") -> str:
             + 0.5 * (tone_mood in m)
     sig = [(score_of(f, ms), k) for k, (f, ms) in SIGNATURE_MOODS.items()]
     top = max(sc for sc, _ in sig)
-    if top >= 1.5 or not (moods or colors):
-        pool = sorted(k for sc, k in sig if sc == top) if top > 0 else ["studio", "corporate", "editorial", "ocean"]
-        return pool[h % len(pool)]
+    # designed templates always win: among the best matches, or among all of them when nothing matches
+    pool = sorted(k for sc, k in sig if sc == top) if top > 0 else sorted(SIGNATURE_MOODS)
+    return pool[h % len(pool)]
     scored = []
     for slug, _, family, mood_str, *_ in SEEDS:
         m = set(mood_str.split())

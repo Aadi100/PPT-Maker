@@ -177,7 +177,7 @@ function renderThemes() {
   const auto = form.theme === "auto";
   const cur = auto ? null : (typeof themeOf === "function" && themeOf(form.theme)) || THEMES[0];
   const featured = !auto && THEMES.some((t) => t.key === cur.key);
-  const list = auto || featured ? THEMES.slice(0, 8) : [cur, ...THEMES.slice(0, 7)];
+  const list = auto || featured ? THEMES : [cur, ...THEMES];     // every designed template, art ones first
   const a = document.createElement("button"); a.type = "button"; a.className = "theme-opt"; a.setAttribute("aria-pressed", String(auto));
   a.innerHTML = `<div class="auto-tile"><b>${esc(tr("Auto"))}</b></div><span>${esc(tr("Fits your topic"))}</span>`;
   a.onclick = () => { form.theme = "auto"; renderThemes(); };
@@ -194,7 +194,7 @@ function renderThemes() {
   $("#thPrevMini").classList.toggle("hidden", featured);
   document.querySelector(".theme-preview .row2").classList.toggle("hidden", !featured);
   if (featured) { $("#thPrev1").src = `/themes/${cur.key}-1.jpg`; $("#thPrev2").src = `/themes/${cur.key}-2.jpg`; }
-  else if (auto) $("#thPrevMini").innerHTML = `<div class="auto-prev"><span class="section-title">${esc(tr("Auto"))}</span><b>${esc(tr("A theme picked for your topic"))}</b><span class="small muted">${esc(tr("A bakery gets warm colours, a lesson gets a classroom look, a bank pitch gets calm blues. Change it any time in the editor."))}</span></div>`;
+  else if (auto) $("#thPrevMini").innerHTML = `<div class="auto-prev"><span class="section-title">${esc(tr("Auto"))}</span><b>${esc(tr("A template picked for your topic"))}</b><span class="small muted">${esc(tr("A bakery gets warm colours, a lesson gets a classroom look, a bank pitch gets calm blues. Change it any time in the editor."))}</span></div>`;
   else $("#thPrevMini").innerHTML = miniSlide(cur, $("#topic").value.trim().slice(0, 40) || "Your presentation");
   $("#themeName").textContent = auto ? tr("Auto") : cur.name;
   paintEdTheme();
@@ -203,10 +203,10 @@ function paintEdTheme(key) {
   key = key || (ED.deck ? ED.deck.theme : form.theme);
   const extra = THEMES.some((t) => t.key === key) ? [] : [themeOf(key) || { key, name: tr("Custom theme") }];
   $("#edTheme").innerHTML = extra.concat(THEMES).map((t) => `<option value="${t.key}">${esc(t.name)}</option>`).join("") +
-    `<option value="__browse">${esc(tr("Browse all themes…"))}</option>`;
+    `<option value="__browse">${esc(tr("Browse all templates…"))}</option>`;
   $("#edTheme").value = key;
 }
-$("#browseThemes").onclick = () => openGallery(form.theme === "auto" ? "radixyn" : form.theme, (t) => { form.theme = t.key; renderThemes(); toast(tr("Theme set: {n}", { n: t.name })); });
+$("#browseThemes").onclick = () => openGallery(form.theme === "auto" ? "radixyn" : form.theme, (t) => { form.theme = t.key; renderThemes(); toast(tr("Template set: {n}", { n: t.name })); });
 
 $("#btnFile").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", (e) => e.target.files[0] && uploadSource(e.target.files[0]));
