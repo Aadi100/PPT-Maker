@@ -22,6 +22,7 @@ from . import brandlogo
 from . import icons as icon_mod
 from .models import Deck, Slide
 from .textfit import fit, has_urdu
+from .themegen import contrast
 from .themes import Theme, get_theme
 
 W, H = 13.333, 7.5
@@ -133,7 +134,8 @@ class Renderer:
             setattr(tf, side, Inches(0.08))
         tf.margin_top = tf.margin_bottom = Inches(0.04)
         body = tf._txBody.find(qn("a:bodyPr"))
-        etree.SubElement(body, qn("a:normAutofit"))   # PowerPoint shrinks it further if the user adds text
+        if fitted or size < 90:    # a huge decorative glyph keeps its size; viewers that autofit shrink it
+            etree.SubElement(body, qn("a:normAutofit"))   # PowerPoint shrinks it further if the user adds text
         rtl_any = self.rtl or any(has_urdu(p) for p in paras)
         if align is None:
             align = PP_ALIGN.RIGHT if rtl_any else PP_ALIGN.LEFT
@@ -407,9 +409,13 @@ class Renderer:
 
     def title(self, s, sl: Slide, w=None, color=None):
         w = w or (W - 2 * MARGIN)
-        self.text(s, MARGIN, TITLE_Y, w, TITLE_H, sl.title, max_pt=40, min_pt=22, bold=True, heading=True,
-                  color=color or (self.t.primary if not self.t.dark else self.t.text), anchor=MSO_ANCHOR.MIDDLE,
-                  spacing=1.0)
+        t = self.t
+        sig = bool(t.cover and t.display_font)   # signature themes carry the cover's type onto every slide
+        self.text(s, MARGIN, TITLE_Y, w, TITLE_H, sl.title, max_pt=(36 if t.caps else 40) if sig else 40,
+                  min_pt=22, bold=True, heading=True, font=t.display_font if sig else None,
+                  caps=t.caps if sig else False,
+                  color=color or (t.primary if not t.dark else t.text), anchor=MSO_ANCHOR.MIDDLE,
+                  spacing=0.95 if sig else 1.0)
 
     # ---------- layouts ----------
     def l_title(self, sl: Slide, closing=False):
@@ -701,7 +707,7 @@ class Renderer:
             tw = px - MARGIN - 0.5
             self.title(s, sl, w=tw)
             self.text(s, MARGIN, BODY_Y + 0.1, tw, BODY_BOTTOM - BODY_Y - 0.1, sl.bullets, max_pt=28, min_pt=14,
-                      bullets=True, gap=0.6)
+                      bullets=True, gap=0.6, anchor=MSO_ANCHOR.MIDDLE if self.t.cover else MSO_ANCHOR.TOP)
             return s
         icon_w = 0.0
         if sl.icon:
@@ -782,7 +788,7 @@ class Renderer:
         tw = W - img_w - MARGIN - 0.5
         self.title(s, sl, w=tw)
         self.text(s, MARGIN, BODY_Y + 0.1, tw, BODY_BOTTOM - BODY_Y - 0.1, sl.bullets, max_pt=28, min_pt=13,
-                  bullets=True, gap=0.6)
+                  bullets=True, gap=0.6, anchor=MSO_ANCHOR.MIDDLE if self.t.cover else MSO_ANCHOR.TOP)
         return s
 
     def l_image_full(self, sl: Slide):
@@ -959,6 +965,8 @@ class Renderer:
         n = len(items)
         if self.var(sl, "stats") == 1:
             return self._stats_band(s, items)
+        if self.t.cover:
+            return self._stats_rules(s, items)
         gap = 0.35
         cw = (W - 2 * MARGIN - gap * (n - 1)) / n
         ch = 3.6 if any(it.text for it in items) else 3.0
@@ -975,6 +983,33 @@ class Renderer:
             if it.text:
                 self.text(s, x + 0.3, y + 2.55, cw - 0.5, ch - 2.7, it.text, max_pt=15, min_pt=10,
                           color=self.t.muted)
+        return s
+
+    def _stats_rules(self, s, items):
+        """Big numbers in the theme's display type, each under a thin rule with a short accent mark."""
+        t = self.t
+        n = len(items)
+        gap = 0.5
+        cw = (W - 2 * MARGIN - gap * (n - 1)) / n
+        has_text = any(it.text for it in items)
+        bh = 3.6 if has_text else 3.0
+        y = BODY_Y + (BODY_BOTTOM - BODY_Y - bh) / 2
+        rule = mix(t.text, t.bg, 0.7)
+        cols = [t.primary if not t.dark else t.text, t.accent, t.accent2, t.muted]
+        for i, it in enumerate(items):
+            x = MARGIN + i * (cw + gap)
+            self.hairline(s, x, y, x + cw, y, rule)
+            self.rect(s, x, y - 0.03, 0.7, 0.06, t.accent)
+            if t.motif == "meta":
+                self.text(s, x, y + 0.18, cw, 0.3, f"{i + 1:02d}", size=9, color=t.muted, font=t.meta_font,
+                          tracking=1.5)
+            self.text(s, x, y + 0.5, cw, 1.6, it.value or "—", max_pt=72, min_pt=28, bold=True, heading=True,
+                      font=t.display_font, color=cols[i % 4] if i == 0 or not t.dark else t.text,
+                      anchor=MSO_ANCHOR.MIDDLE, spacing=0.9)
+            self.text(s, x, y + 2.15, cw, 0.6, it.title, max_pt=20, min_pt=12, bold=True,
+                      color=t.primary if not t.dark else t.text)
+            if it.text:
+                self.text(s, x, y + 2.75, cw, bh - 2.8, it.text, max_pt=15, min_pt=10, color=t.muted)
         return s
 
     def _stats_band(self, s, items):
@@ -1122,6 +1157,8 @@ class Renderer:
         return s
 
     def l_quote(self, sl: Slide):
+        if self.t.cover:
+            return self._quote_signature(sl)
         s = self.new_slide()
         self.decorate(s, sl)
         t = self.t
@@ -1132,6 +1169,29 @@ class Renderer:
         if sl.quote_author:
             self.text(s, MARGIN + 1.0, 5.4, W - 2 * MARGIN - 2.0, 0.6, "— " + sl.quote_author, max_pt=20,
                       min_pt=12, bold=True, color=t.muted)
+        return s
+
+    def _quote_signature(self, sl: Slide):
+        """A pull quote: a colour field with a large quote mark, the words set big in the display type."""
+        t = self.t
+        s = self.new_slide()
+        field = t.field or (t.surface if t.dark else t.primary)
+        fg = readable_on(field)
+        fw = W * 0.3
+        self.rect(s, 0, 0, fw, H, field)
+        self.text(s, 0.5, 0.7, fw - 0.8, 4.2, "”" if self.rtl else "“", size=180, spacing=0.8, bold=True, color=t.accent
+                  if contrast(t.accent, field) >= 2.2 else fg, font="Georgia", heading=True)
+        if t.motif == "meta":
+            self.meta_line(s, H - 0.9, self.deck.title, "", fg, w=fw - 1.0, x=0.6)
+        x = fw + 0.8
+        quote = sl.quote or sl.title
+        self.text(s, x, 1.2, W - x - MARGIN, 4.3, quote, max_pt=44, min_pt=20, bold=not t.display_font.startswith(
+            "Georgia"), heading=True, font=t.display_font or None, color=t.text, anchor=MSO_ANCHOR.MIDDLE,
+                  spacing=1.0)
+        if sl.quote_author:
+            self.hairline(s, x, 5.85, x + 0.8, 5.85, t.accent, pt=1.5)
+            self.text(s, x, 6.0, W - x - MARGIN, 0.4, sl.quote_author, size=11, color=t.muted,
+                      font=t.meta_font, caps=True, tracking=1.5)
         return s
 
     def l_statement(self, sl: Slide):
