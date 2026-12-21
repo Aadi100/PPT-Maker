@@ -116,3 +116,29 @@ def test_icon_aliases_point_at_real_icons():
     from app.icons import ALIASES, _data
     nodes, _ = _data()
     assert {k: v for k, v in ALIASES.items() if v not in nodes} == {}
+
+
+def test_env_file_comments_and_quotes(tmp_path, monkeypatch):
+    from app.config import _load_dotenv
+    for k in ("RS_T1", "RS_T2", "RS_T3", "RS_T4"):
+        monkeypatch.delenv(k, raising=False)
+    f = tmp_path / ".env"
+    f.write_text('RS_T1=abc   # a comment\nRS_T2=   # only a comment\nRS_T3="x # y"\nRS_T4=a#b\n', encoding="utf-8")
+    _load_dotenv(f)
+    import os
+    assert (os.environ["RS_T1"], os.environ["RS_T2"], os.environ["RS_T3"], os.environ["RS_T4"]) == ("abc", "", "x # y", "a#b")
+
+
+def test_icons_work_without_cairo(tmp_path, monkeypatch):
+    import builtins
+    from app import icons
+    real = builtins.__import__
+
+    def no_cairo(name, *a, **k):
+        if name == "cairosvg":
+            raise OSError("no library called cairo was found")
+        return real(name, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", no_cairo)
+    p = icons.icon_png("shield", "14B8A6", tmp_path)
+    from PIL import Image
+    assert Image.open(p).size == (256, 256)

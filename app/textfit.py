@@ -6,6 +6,7 @@ Office fonts map to metric-compatible free fonts here, so widths match what the 
 from __future__ import annotations
 
 import functools
+import os
 import re
 import shutil
 import subprocess
@@ -16,6 +17,9 @@ from PIL import ImageFont
 ASSET_FONTS = Path(__file__).parent / "assets" / "fonts"
 METRIC_TWIN = {"calibri": "Carlito", "cambria": "Caladea", "arial": "Liberation Sans",
                "times new roman": "Liberation Serif", "georgia": "DejaVu Serif", "segoe ui": "DejaVu Sans"}
+WINDOWS_FONTS = {"calibri": ("calibri.ttf", "calibrib.ttf"), "cambria": ("cambria.ttc", "cambriab.ttf"),
+                 "arial": ("arial.ttf", "arialbd.ttf"), "times new roman": ("times.ttf", "timesbd.ttf"),
+                 "georgia": ("georgia.ttf", "georgiab.ttf"), "segoe ui": ("segoeui.ttf", "segoeuib.ttf")}
 URDU_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 
@@ -38,6 +42,12 @@ def font_file(family: str, bold: bool = False, urdu: bool = False) -> str | None
                 return out
         except Exception:
             pass
+    win = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    if win.is_dir():      # Windows has the real Office fonts
+        names = WINDOWS_FONTS.get(family.lower(), ("calibri.ttf", "calibrib.ttf"))
+        p = win / names[1 if bold else 0]
+        if p.exists():
+            return str(p)
     for cand in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
         if Path(cand).exists():
             return cand

@@ -5,6 +5,7 @@ Nothing here holds a real key. Copy .env.example to .env on your server and fill
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,7 +20,12 @@ def _load_dotenv(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+        v = v.strip()
+        if v[:1] in ('"', "'") and v.count(v[0]) >= 2:
+            v = v[1:v.index(v[0], 1)]
+        else:
+            v = re.split(r"\s+#", v, 1)[0].strip() if not v.startswith("#") else ""
+        os.environ.setdefault(k.strip(), v)
 
 
 def _int(name: str, default: int) -> int:

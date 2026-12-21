@@ -101,7 +101,21 @@ def icon_png(keyword_or_name: str, color: str, cache_dir: Path, size: int = 256)
     key = hashlib.sha1(f"{name}:{color}:{size}".encode()).hexdigest()[:16]
     out = cache_dir / f"icon-{name}-{key}.png"
     if not out.exists():
-        import cairosvg
-        cairosvg.svg2png(bytestring=svg_for(name, color).encode(), write_to=str(out),
-                         output_width=size, output_height=size)
+        try:
+            import cairosvg
+            cairosvg.svg2png(bytestring=svg_for(name, color).encode(), write_to=str(out),
+                             output_width=size, output_height=size)
+        except (ImportError, OSError):
+            _simple_png(color, out, size)   # no Cairo library (common on Windows): a plain ring instead
     return out
+
+
+def _simple_png(color: str, out: Path, size: int) -> None:
+    from PIL import Image, ImageDraw
+    rgb = tuple(int(color.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    w = max(4, size // 12)
+    d.ellipse((size * 0.12, size * 0.12, size * 0.88, size * 0.88), outline=rgb + (255,), width=w)
+    d.ellipse((size * 0.42, size * 0.42, size * 0.58, size * 0.58), fill=rgb + (255,))
+    im.save(out, "PNG")

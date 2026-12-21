@@ -157,6 +157,11 @@ def summary_md(rows: list[dict], settings, total: float, stopped: str) -> str:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):        # Windows consoles can't print every character
+        try:
+            stream.reconfigure(errors="replace")
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--max-cost", type=float, default=0.10, help="stop once AI cost passes this many US dollars")
     ap.add_argument("--cases", type=int, default=len(CASES), help="how many test decks to make (default all)")

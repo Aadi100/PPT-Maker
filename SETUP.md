@@ -116,3 +116,26 @@ It makes 20 small test decks (English, Urdu, Roman Urdu, from topics, a document
 stops early if the AI cost passes $0.10 (change with `--max-cost`). It prints where the report is, usually
 the `reports/ai-quality-<date>/` folder inside the data folder. Open `report.md` to read it, and send back `report.json` so the prompts can be
 tuned. The report holds no keys. The test decks are in the same folder as `.pptx` files.
+
+### Running the AI check on a Windows PC instead
+You don't need the server for the AI check. Install Python 3.11 or newer from python.org (tick "Add python.exe
+to PATH") and Git for Windows, then in PowerShell:
+
+```
+git clone https://github.com/Aadi100/PPT-Maker
+cd PPT-Maker
+py -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+copy .env.example .env
+notepad .env
+```
+
+In Notepad, put your key after `GEMINI_API_KEY=` and change the `RS_DATA_DIR=` line to `RS_DATA_DIR=data`, then
+save. Run the check:
+
+```
+.venv\Scripts\python scripts\ai_quality_check.py
+```
+
+The report is in `data\reports\ai-quality-<date>\`. On Windows the slides use your real Office fonts. Icons are
+drawn as simple rings unless the Cairo library is installed, which doesn't affect the AI report.
