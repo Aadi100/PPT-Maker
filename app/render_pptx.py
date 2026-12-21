@@ -231,7 +231,7 @@ class Renderer:
         return True
 
     # ---------- layout variants ----------
-    VARIANTS = {"bullets": 3, "icon_grid": 2, "stats": 2, "title": 2}
+    VARIANTS = {"bullets": 3, "icon_grid": 2, "stats": 2, "title": 2, "process": 2, "timeline": 2, "comparison": 2}
 
     def var(self, sl: Slide, layout: str) -> int:
         n = self.VARIANTS.get(layout, 1)
@@ -240,8 +240,8 @@ class Renderer:
         if layout == "title":     # the cover look follows the theme (the editor uses the same rule)
             return sum(ord(c) for c in self.deck.theme) % n
         # the k-th slide of a layout gets look k: a deck never shows the same look twice in a row
-        k = sum(1 for x in self.deck.slides[:self.deck.slides.index(sl)] if x.layout == sl.layout) \
-            if sl in self.deck.slides else 0
+        idx = next((i for i, x in enumerate(self.deck.slides) if x is sl), 0)
+        k = sum(1 for x in self.deck.slides[:idx] if x.layout == sl.layout)
         return k % n
 
     # ---------- frame ----------
@@ -603,6 +603,8 @@ class Renderer:
         s = self.new_slide()
         self.decorate(s, sl)
         self.title(s, sl)
+        if self.var(sl, "comparison") == 1:
+            return self._comparison_versus(s, sl)
         cw = (W - 2 * MARGIN - 0.4) / 2
         avail = BODY_BOTTOM - BODY_Y
         need = max([self.measure(b, cw - 0.6, avail - 1.3, 24, 12, bullets=True, gap=0.5)[1]
@@ -753,6 +755,8 @@ class Renderer:
         if not items:
             return self.l_bullets(sl, numbered=True)
         n = len(items)
+        if self.var(sl, "process") == 1 and 2 <= n <= 5:
+            return self._process_arrows(s, items)
         gap = 0.25
         cw = (W - 2 * MARGIN - gap * (n - 1)) / n
         block = 3.9
@@ -772,6 +776,32 @@ class Renderer:
                       align=PP_ALIGN.CENTER, color=self.t.muted)
         return s
 
+    def _process_arrows(self, s, items):
+        """Steps as a row of arrows in alternating colours, the detail under each."""
+        t = self.t
+        n = len(items)
+        gap = 0.08
+        cw = (W - 2 * MARGIN - gap * (n - 1)) / n
+        y = BODY_Y + 0.45
+        ah = 1.35
+        cols = [t.primary, t.accent, t.accent2] if not t.dark else [t.accent, mix(t.accent, t.bg, 0.3), t.accent2]
+        for i, it in enumerate(items):
+            x = MARGIN + i * (cw + gap)
+            col = cols[i % len(cols)]
+            shape = MSO_SHAPE.PENTAGON if i == 0 else MSO_SHAPE.CHEVRON
+            sh = self.rect(s, x, y, cw + (0.35 if i < n - 1 else 0), ah, col, shape)
+            sh.adjustments[0] = 0.3          # a shallow point leaves room for the words
+            if self.rtl:
+                sh.rotation = 180
+            fg = readable_on(col)
+            pad = 0.6 if i else 0.25
+            self.text(s, x + pad, y + 0.1, cw - pad - 0.3, 0.4, f"{i + 1:02d}", size=13, bold=True, color=fg)
+            self.text(s, x + pad, y + 0.45, cw - pad - 0.3, ah - 0.55, it.title, max_pt=20, min_pt=11, bold=True,
+                      heading=True, color=fg, anchor=MSO_ANCHOR.TOP)
+            self.text(s, x + 0.1, y + ah + 0.35, cw - 0.2, BODY_BOTTOM - y - ah - 0.4, it.text, max_pt=19,
+                      min_pt=11, color=t.muted)
+        return s
+
     def l_timeline(self, sl: Slide):
         s = self.new_slide()
         self.decorate(s, sl)
@@ -780,6 +810,8 @@ class Renderer:
         if not items:
             return self.l_bullets(sl)
         n = len(items)
+        if self.var(sl, "timeline") == 1 and 3 <= n <= 6:
+            return self._timeline_zigzag(s, items)
         cw = (W - 2 * MARGIN) / n
         ly = BODY_Y + max(1.35, (BODY_BOTTOM - BODY_Y - 3.6) / 2 + 1.1)
         self.rect(s, MARGIN, ly, W - 2 * MARGIN, 0.06, self.t.primary if not self.t.dark else self.t.muted)
@@ -792,6 +824,50 @@ class Renderer:
                       align=PP_ALIGN.CENTER)
             self.text(s, x + 0.1, ly + 1.25, cw - 0.2, BODY_BOTTOM - ly - 1.3, it.text, max_pt=18, min_pt=10,
                       align=PP_ALIGN.CENTER, color=self.t.muted)
+        return s
+
+    def _timeline_zigzag(self, s, items):
+        """Events alternate above and below a centre line, each in a small card."""
+        t = self.t
+        n = len(items)
+        cw = (W - 2 * MARGIN) / n
+        ly = BODY_Y + (BODY_BOTTOM - BODY_Y) / 2
+        self.rect(s, MARGIN, ly - 0.03, W - 2 * MARGIN, 0.06, mix(t.primary, t.bg, 0.4))
+        bw = min(cw * 1.6, 3.4)
+        bh = min(1.75, (BODY_BOTTOM - BODY_Y) / 2 - 0.45)
+        for i, it in enumerate(items):
+            cx = MARGIN + i * cw + cw / 2
+            up = i % 2 == 0
+            col = t.accent if up else t.accent2
+            self.rect(s, cx - 0.14, ly - 0.14, 0.28, 0.28, col, MSO_SHAPE.OVAL)
+            self.rect(s, cx - 0.01, ly - 0.3 if up else ly + 0.14, 0.02, 0.16, col)
+            bx = max(MARGIN, min(W - MARGIN - bw, cx - bw / 2))
+            by = ly - 0.3 - bh if up else ly + 0.3
+            self.card(s, bx, by, bw, bh)
+            self.text(s, bx + 0.2, by + 0.1, bw - 0.4, 0.5, it.value, max_pt=20, min_pt=12, bold=True, heading=True,
+                      color=col if not t.dark else t.text)
+            self.text(s, bx + 0.2, by + 0.58, bw - 0.4, 0.45, it.title, max_pt=16, min_pt=11, bold=True)
+            self.text(s, bx + 0.2, by + 1.0, bw - 0.4, bh - 1.1, it.text, max_pt=14, min_pt=10, color=t.muted)
+        return s
+
+    def _comparison_versus(self, s, sl: Slide):
+        """Two open columns with a round "vs" badge between them."""
+        t = self.t
+        cw = (W - 2 * MARGIN - 1.6) / 2
+        sides = [(sl.left, sl.left_bullets, t.accent), (sl.right, sl.right_bullets, t.accent2)]
+        for i, (head, bl, col) in enumerate(sides):
+            x = MARGIN + i * (cw + 1.6)
+            self.rect(s, x, BODY_Y + 0.15, cw, 0.08, col)
+            self.text(s, x, BODY_Y + 0.35, cw, 0.8, (head.title if head else "") or "", max_pt=28, min_pt=16,
+                      bold=True, heading=True, color=col if not t.dark else t.text)
+            self.text(s, x, BODY_Y + 1.25, cw, BODY_BOTTOM - BODY_Y - 1.3, bl, max_pt=24, min_pt=12,
+                      bullets=True, gap=0.55, bullet_color=col)
+        cx = W / 2
+        self.rect(s, cx - 0.01, BODY_Y + 0.2, 0.02, BODY_BOTTOM - BODY_Y - 0.3, mix(t.muted, t.bg, 0.7))
+        self.rect(s, cx - 0.5, BODY_Y + 1.6, 1.0, 1.0, self.strong_bg, MSO_SHAPE.OVAL)
+        self.text(s, cx - 0.5, BODY_Y + 1.6, 1.0, 1.0, "vs" if self.deck.language != "ur" else "بمقابلہ",
+                  max_pt=22, min_pt=11, bold=True, color=readable_on(self.strong_bg), align=PP_ALIGN.CENTER,
+                  anchor=MSO_ANCHOR.MIDDLE, mirror=False)
         return s
 
     def l_quote(self, sl: Slide):

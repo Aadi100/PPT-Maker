@@ -354,6 +354,22 @@ MOOD_WORDS = {
     "calm": "calm", "soft": "pastel", "pastel": "pastel", "minimal": "minimal", "simple": "minimal",
     "clean": "minimal", "warm": "warm", "earthy": "earthy", "health": "health", "medical": "health",
     "pakistan": "pakistan", "desi": "pakistan", "eid": "pakistan", "ramadan": "pakistan", "food": "warm",
+    # topic words, so a theme can be picked from what the deck is about
+    "bakery": "warm", "restaurant": "warm", "cooking": "warm", "recipe": "warm", "cafe": "warm", "coffee": "warm",
+    "marketing": "bold", "sales": "bold", "brand": "bold", "launch": "bold", "sports": "bold", "fitness": "bold",
+    "climate": "nature", "water": "nature", "environment": "nature", "agriculture": "nature", "farm": "nature",
+    "farming": "nature", "solar": "nature", "energy": "nature", "garden": "nature", "village": "nature",
+    "medicine": "health", "hospital": "health", "doctor": "health", "nursing": "health", "mental": "health",
+    "investment": "finance", "budget": "finance", "accounting": "finance", "banking": "finance", "tax": "finance",
+    "economy": "finance", "coding": "tech", "programming": "tech", "data": "tech", "cyber": "tech",
+    "security": "tech", "app": "tech", "robot": "tech", "robotics": "tech", "blockchain": "tech", "crypto": "tech",
+    "history": "academic", "literature": "academic", "science": "academic", "physics": "academic",
+    "chemistry": "academic", "biology": "academic", "islamic": "academic", "law": "academic",
+    "students": "education", "lesson": "education", "students'": "education", "children": "education",
+    "beauty": "pastel", "jewellery": "luxury", "jewelry": "luxury", "hotel": "luxury", "real": "business",
+    "estate": "business", "strategy": "business", "report": "business", "pitch": "bold", "investors": "business",
+    "travel": "fresh", "tourism": "fresh", "ocean": "fresh", "summer": "fresh", "art": "creative",
+    "design": "creative", "music": "creative", "film": "creative", "photography": "creative",
 }
 FONT_WORDS = {"serif": "classic", "elegant": "editorial", "modern": "modern", "friendly": "friendly",
               "playful": "soft", "kids": "soft", "classic": "classic", "news": "news", "bold": "news",
@@ -400,6 +416,34 @@ def describe(text: str, limit: int = 24) -> list[dict]:
             seen.add(sig)
             uniq.append(d)
     return uniq[:limit]
+
+
+AUTO_SKIP = {"clean", "simple", "soft", "minimal", "bold", "fun", "calm", "warm", "real"}
+TONE_MOODS = {"professional": "business", "friendly": "creative", "academic": "academic",
+              "persuasive": "bold", "simple": "minimal"}
+
+
+def auto_pick(topic: str, audience: str = "", tone: str = "") -> str:
+    """A gallery theme that suits the deck's topic, audience and tone. Topic words count double, the tone
+    once; among the best matches the topic itself decides, so the same topic always gets the same theme."""
+    words = set(re.findall(r"[\w\u0600-\u06FF']+", f"{topic} {audience}".lower()))
+    # words that describe a look ("clean", "simple") say little about the subject, and "business" fits most
+    moods = [MOOD_WORDS[w] for w in words if w in MOOD_WORDS and w not in AUTO_SKIP]
+    colors = {COLOR_WORDS[w] for w in words if w in COLOR_WORDS}
+    tone_mood = TONE_MOODS.get(tone, "")
+    scored = []
+    for slug, _, family, mood_str, *_ in SEEDS:
+        m = set(mood_str.split())
+        score = sum((1 if x == "business" else 2) for x in moods if x in m) + 3 * (family in colors) \
+            + 0.5 * (tone_mood in m)
+        scored.append((score, slug))
+    best = max(sc for sc, _ in scored)
+    pool = sorted(slug for sc, slug in scored if sc == best and sc > 0) or ["indigo", "navy", "slate", "teal"]
+    h = int(hashlib.sha1((topic or "").strip().lower().encode()).hexdigest(), 16)
+    slug = pool[h % len(pool)]
+    mode = "d" if (h // 7) % 3 == 0 else "l"      # two in three decks are light: easier to print and project
+    font, style, bg, card = _pick(slug, mode, (h // 21) % PER_SET)
+    return f"g-{slug}-{mode}-{font}-{style}-{bg}-{card}"
 
 
 def options() -> dict:

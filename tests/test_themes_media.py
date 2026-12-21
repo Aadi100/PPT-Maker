@@ -200,3 +200,40 @@ def test_repeated_layouts_get_different_looks(tmp_path):
     assert len(set(shapes[0:3])) == 3            # three different bullet looks
     assert shapes[3] != shapes[4]                # two stats looks
     assert shapes[5] == shapes[6]                # variant 0 pinned: same look as the first grid
+
+
+def test_auto_theme_follows_the_topic():
+    def family(topic):
+        return themegen.SEED[themegen.auto_pick(topic, "", "professional").split("-")[1]][2]
+    assert family("Starting a home bakery in Lahore") in ("yellow", "orange", "brown", "red", "pink")
+    assert family("Clean water for villages in Sindh") in ("green", "teal")
+    assert themegen.auto_pick("Same topic") == themegen.auto_pick("Same topic")
+    assert is_theme(themegen.auto_pick("anything at all"))
+
+
+def test_auto_theme_through_the_api(settings):
+    from app.main import create_app
+    c = TestClient(create_app(settings))
+    from .test_api import H
+    r = c.post("/api/outline", json={"topic": "Class 8 photosynthesis lesson", "theme": "auto"}, headers=H)
+    assert r.status_code == 200
+
+
+def test_steps_timeline_and_comparison_have_two_looks(tmp_path):
+    from app.models import Item
+    P = [Item(title=f"Step {i}", text="Do it") for i in range(4)]
+    T = [Item(value=str(2024 + i), title=f"Event {i}", text="Note") for i in range(4)]
+    cmp = dict(left=Item(title="Before"), right=Item(title="After"), left_bullets=["a", "b"], right_bullets=["c", "d"])
+    deck = Deck(id="v", title="Looks", theme="radixyn", slides=[
+        Slide(layout="process", title="P", items=P), Slide(layout="process", title="P", items=P),
+        Slide(layout="timeline", title="T", items=T), Slide(layout="timeline", title="T", items=T),
+        Slide(layout="comparison", title="C", **cmp), Slide(layout="comparison", title="C", **cmp)])
+    for lang in ("en", "ur"):
+        deck.language = lang
+        d = tmp_path / lang
+        d.mkdir()
+        prs = Presentation(str(render_pptx(deck, d, d / "c", d / "v.pptx")))
+        xml = [s._element.xml for s in prs.slides]
+        assert 'prst="chevron"' not in xml[0] and 'prst="chevron"' in xml[1]
+        assert len(prs.slides[2].shapes) != len(prs.slides[3].shapes)
+        assert len(prs.slides[4].shapes) != len(prs.slides[5].shapes)

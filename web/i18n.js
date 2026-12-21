@@ -29,6 +29,9 @@ const UR = {
   "Finding a free-to-use video clip…": "مفت ویڈیو کلپ ڈھونڈ رہے ہیں…", "Removing the video clip…": "ویڈیو کلپ ہٹا رہے ہیں…",
   "Video clip by {c}, {l}.": "ویڈیو کلپ: {c}، {l}۔", "Search, e.g. city traffic": "تلاش کریں، مثلاً شہر کی ٹریفک",
   "Credited in the deck.": "پریزنٹیشن میں حوالہ دیا گیا ہے۔",
+  "Auto": "خودکار", "Fits your topic": "موضوع کے مطابق", "A theme picked for your topic": "آپ کے موضوع کے لیے چنی گئی تھیم",
+  "A bakery gets warm colours, a lesson gets a classroom look, a bank pitch gets calm blues. Change it any time in the editor.": "بیکری کو گرم رنگ، سبق کو کلاس روم جیسا انداز، اور بینک کی پیشکش کو پُرسکون نیلے رنگ ملتے ہیں۔ ایڈیٹر میں کبھی بھی بدل سکتے ہیں۔",
+  "Auto: fits your topic": "خودکار: موضوع کے مطابق",
   "Change look": "انداز بدلیں", "Try another look for this layout": "اس ترتیب کا کوئی اور انداز آزمائیں", "Look {a} of {b}": "انداز {a} از {b}",
   // app bar and navigation
   "Create": "بنائیں", "My decks": "میری پریزنٹیشنز", "Pricing": "قیمتیں", "Account": "اکاؤنٹ", "Log in": "لاگ اِن", "Log out": "لاگ آؤٹ",

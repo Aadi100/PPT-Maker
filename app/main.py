@@ -288,6 +288,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         src = source_text(body.source_id, user) or body.text
         if not body.topic.strip() and not src.strip() and not body.outline:
             raise HTTPException(400, "Type a topic or upload a file.")
+        if body.theme == "auto":
+            body.theme = themegen.auto_pick(body.topic or (src[:300] if src else ""), body.audience, body.tone)
         if not is_theme(body.theme):
             body.theme = "radixyn"
         return GenerateRequest(topic=body.topic.strip(), source_text=src, slides=body.slides,

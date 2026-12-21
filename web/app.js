@@ -15,7 +15,7 @@ const AI_CHIPS = ["Make it shorter", "Simpler words", "More detail", "Turn into 
 let ME = null, THEMES = [], BILLING = null, TEMPLATES = [];
 $("#langLabel").innerHTML = LANG.cur === "ur" ? '<span class="ll-full">English</span><span class="ll-short">EN</span>' : "اردو";
 $("#langBtn").onclick = () => setLang(LANG.cur === "ur" ? "en" : "ur");
-const form = { theme: "radixyn", slides: 8, source: null, template: "" };
+const form = { theme: "auto", slides: 8, source: null, template: "" };
 let outline = null;
 
 /* ---------------- starter templates ---------------- */
@@ -174,12 +174,18 @@ $("#slPlus").onclick = () => { const mx = ME ? ME.limits.max_slides : 10; if (fo
 
 function renderThemes() {
   const box = $("#themes"); box.innerHTML = "";
-  const cur = (typeof themeOf === "function" && themeOf(form.theme)) || THEMES[0];
-  const featured = THEMES.some((t) => t.key === cur.key);
-  const list = featured ? THEMES : [cur, ...THEMES.slice(0, 8)];
+  const auto = form.theme === "auto";
+  const cur = auto ? null : (typeof themeOf === "function" && themeOf(form.theme)) || THEMES[0];
+  const featured = !auto && THEMES.some((t) => t.key === cur.key);
+  const list = auto || featured ? THEMES.slice(0, 8) : [cur, ...THEMES.slice(0, 7)];
+  const a = document.createElement("button"); a.type = "button"; a.className = "theme-opt"; a.setAttribute("aria-pressed", String(auto));
+  a.innerHTML = `<div class="auto-tile">${ic("sparkles", "icon")}<b>${esc(tr("Auto"))}</b></div><span>${esc(tr("Fits your topic"))}</span>`;
+  a.onclick = () => { form.theme = "auto"; renderThemes(); };
+  box.append(a);
   list.forEach((t) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "theme-opt"; b.setAttribute("aria-pressed", String(t.key === cur.key));
+    const b = document.createElement("button"); b.type = "button"; b.className = "theme-opt";
     const isF = THEMES.some((x) => x.key === t.key);
+    b.setAttribute("aria-pressed", String(!auto && t.key === cur.key));
     b.innerHTML = `${isF ? `<img src="/themes/${t.key}-1.jpg" alt="" loading="lazy">` : miniSlide(t, "Aa")}<span>${esc(t.name)}</span>`;
     b.onclick = () => { form.theme = t.key; renderThemes(); };
     box.append(b);
@@ -187,8 +193,9 @@ function renderThemes() {
   $("#thPrev1").classList.toggle("hidden", !featured); $("#thPrev2").classList.toggle("hidden", !featured);
   $("#thPrevMini").classList.toggle("hidden", featured);
   if (featured) { $("#thPrev1").src = `/themes/${cur.key}-1.jpg`; $("#thPrev2").src = `/themes/${cur.key}-2.jpg`; }
+  else if (auto) $("#thPrevMini").innerHTML = `<div class="auto-prev">${ic("sparkles", "icon icon-lg")}<b>${esc(tr("A theme picked for your topic"))}</b><span class="small muted">${esc(tr("A bakery gets warm colours, a lesson gets a classroom look, a bank pitch gets calm blues. Change it any time in the editor."))}</span></div>`;
   else $("#thPrevMini").innerHTML = miniSlide(cur, $("#topic").value.trim().slice(0, 40) || "Your presentation");
-  $("#themeName").textContent = cur.name;
+  $("#themeName").textContent = auto ? tr("Auto") : cur.name;
   paintEdTheme();
 }
 function paintEdTheme(key) {
@@ -198,7 +205,7 @@ function paintEdTheme(key) {
     `<option value="__browse">${esc(tr("Browse all themes…"))}</option>`;
   $("#edTheme").value = key;
 }
-$("#browseThemes").onclick = () => openGallery(form.theme, (t) => { form.theme = t.key; renderThemes(); toast(tr("Theme set: {n}", { n: t.name })); });
+$("#browseThemes").onclick = () => openGallery(form.theme === "auto" ? "radixyn" : form.theme, (t) => { form.theme = t.key; renderThemes(); toast(tr("Theme set: {n}", { n: t.name })); });
 
 $("#btnFile").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", (e) => e.target.files[0] && uploadSource(e.target.files[0]));
@@ -266,7 +273,7 @@ function renderOutline() {
   });
   const b = outline._body || {};
   $("#sumSlides").textContent = outline.slides.length; $("#sumLang").textContent = LANG_NAMES[b.language] || "English";
-  $("#sumTone").textContent = $("#tone").selectedOptions[0].textContent; $("#sumTheme").textContent = (themeOf(form.theme) || {}).name || "";
+  $("#sumTone").textContent = $("#tone").selectedOptions[0].textContent; $("#sumTheme").textContent = form.theme === "auto" ? tr("Auto: fits your topic") : (themeOf(form.theme) || {}).name || "";
 }
 $("#olAdd").addEventListener("click", () => {
   if (outline.slides.length >= ME.limits.max_slides) return toast(tr("Your plan allows up to {n} slides. Upgrade for more.", { n: ME.limits.max_slides }), "err");
@@ -501,7 +508,7 @@ $("#layout").addEventListener("change", (e) => {
   s.layout = nl; s.variant = -1; commit(false);
 });
 /* layouts with more than one look; the server picks one when variant is -1 (same rule as here) */
-const LOOKS = { bullets: 3, icon_grid: 2, stats: 2, title: 2 };
+const LOOKS = { bullets: 3, icon_grid: 2, stats: 2, title: 2, process: 2, timeline: 2, comparison: 2 };
 function currentLook(i) {
   const s = ED.deck.slides[i], n = LOOKS[s.layout] || 1;
   if (s.variant >= 0) return s.variant % n;

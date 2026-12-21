@@ -24,9 +24,13 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   checked for readable contrast. The gallery has search, colour and light/dark filters, "Describe it" (type
   "dark green and gold, elegant" or "sabz aur sunehra"), "Build your own" (pick colours, or take them from your
   logo) and saved favourites. A theme key describes the whole theme, so nothing extra is stored.
+- **A theme that fits the topic.** "Auto" (the default on the create page) picks a gallery theme from the
+  topic, audience and tone, at no AI cost: a bakery gets warm colours, a lesson a classroom look, a bank pitch
+  calm blues. The same topic always gets the same theme; it can be changed any time in the editor.
 - **Slides that don't all look alike.** Common layouts have more than one look: points as a list beside an
   icon, as numbered cards, or beside a colour panel; card grids or an icon list; number cards or a colour band;
-  a left-aligned or centered cover. When a layout repeats, the next slide gets the next look automatically, and
+  steps as circles or arrows; timelines in a row or alternating above and below; comparisons as two cards or
+  two columns with a "vs" badge; a left-aligned or centered cover. When a layout repeats, the next slide gets the next look automatically, and
   "Change look" in the editor cycles through them.
 - **Pictures and video clips added for you, licensed only.** Photos come from every free library that is set
   up: Openverse and Wikimedia Commons (no key, CC0, public domain and CC BY only), plus Pexels, Unsplash and
