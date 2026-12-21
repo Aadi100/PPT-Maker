@@ -85,10 +85,15 @@ class Settings:
     deepseek_model: str
     deepseek_base_url: str
     ai_timeout_s: int
-    # images: openverse | pexels | none
+    # images: auto | openverse | wikimedia | pexels | unsplash | pixabay | none
     image_source: str
     pexels_api_key: str
     images_enabled: bool
+    unsplash_key: str
+    pixabay_key: str
+    # short video clips on picture slides (need a free Pexels or Pixabay key)
+    videos_enabled: bool
+    max_videos: int
     # export
     soffice_bin: str
     max_parallel_jobs: int
@@ -144,9 +149,13 @@ def load_settings(env_file: Path | None = None) -> Settings:
         deepseek_model=os.environ.get("RS_DEEPSEEK_MODEL", "deepseek-flash"),
         deepseek_base_url=os.environ.get("RS_DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/"),
         ai_timeout_s=_int("RS_AI_TIMEOUT_S", 60),
-        image_source=os.environ.get("RS_IMAGE_SOURCE", "openverse").lower(),
+        image_source=os.environ.get("RS_IMAGE_SOURCE", "auto").lower(),
         pexels_api_key=os.environ.get("PEXELS_API_KEY", ""),
         images_enabled=_bool("RS_IMAGES_ENABLED", True),
+        unsplash_key=os.environ.get("UNSPLASH_ACCESS_KEY", ""),
+        pixabay_key=os.environ.get("PIXABAY_API_KEY", ""),
+        videos_enabled=_bool("RS_VIDEOS_ENABLED", True),
+        max_videos=_int("RS_MAX_VIDEOS", 2),
         soffice_bin=os.environ.get("RS_SOFFICE", "soffice"),
         max_parallel_jobs=_int("RS_MAX_PARALLEL_JOBS", 2),
         previews=_bool("RS_PREVIEWS", True),

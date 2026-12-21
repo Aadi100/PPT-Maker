@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from . import brandlogo
 from . import __version__
 from . import images as img_mod
+from . import videos as vid_mod
 from .accounts import COOKIE, GUEST_COOKIE, Accounts, AuthError, LimitError
 from .billing import Billing, BillingError
 from .config import ROOT, Settings, load_settings
@@ -36,7 +37,18 @@ from .render_pptx import render_pptx
 from .sources import SourceError, extract
 from .store import DeckStore
 from .templates import public_list as templates_public_list
-from .themes import THEMES, list_themes
+from . import themegen
+from .themes import is_theme, list_themes, theme_info
+
+
+class ThemeColors(BaseModel):
+    primary: str
+    accent: str = ""
+    dark: bool = False
+    font: str = "clean"
+    style: str = "minimal"
+    background: str = "solid"
+    cards: str = "soft"
 
 
 class Creds(BaseModel):
@@ -58,6 +70,7 @@ class GenBody(BaseModel):
     audience: str = Field(default="", max_length=200)
     theme: str = "radixyn"
     images: bool = True
+    videos: bool = True
     detail: str = "normal"
     outline: Optional[Outline] = None
     template: str = Field(default="", max_length=40)
@@ -103,6 +116,7 @@ class Ctx:
         self.jobs = Jobs(self.db, settings.max_parallel_jobs)
         self.provider = get_provider(settings)
         self.images = img_mod.get_source(settings)
+        self.videos = vid_mod.get_video_source(settings)
         self.sources_dir = settings.data_dir / "sources"
         self.sources_dir.mkdir(parents=True, exist_ok=True)
         self.rate: dict[str, deque] = defaultdict(deque)
@@ -274,12 +288,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         src = source_text(body.source_id, user) or body.text
         if not body.topic.strip() and not src.strip() and not body.outline:
             raise HTTPException(400, "Type a topic or upload a file.")
-        if body.theme not in THEMES:
+        if not is_theme(body.theme):
             body.theme = "radixyn"
         return GenerateRequest(topic=body.topic.strip(), source_text=src, slides=body.slides,
                                language=body.language, tone=body.tone if body.tone in
                                ("professional", "friendly", "academic", "persuasive", "simple") else "professional",
                                audience=body.audience, theme=body.theme, images=body.images,
+                               videos=body.videos and body.images,
                                detail=body.detail if body.detail in ("brief", "normal", "detailed") else "normal",
                                outline=body.outline, template=body.template)
 
@@ -315,7 +330,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         def work(progress):
             try:
                 deck, usage = build_deck(req, ctx.provider, ctx.images if plan.images else img_mod.ImageSource(),
-                                         ddir, progress, deck_id)
+                                         ddir, progress, deck_id, video_source=ctx.videos,
+                                         max_videos=(1 if plan.watermark else ctx.s.max_videos) if plan.images else 0)
             except Exception:
                 ctx.db.x("UPDATE decks SET status='failed' WHERE id=?", (deck_id,))
                 # a failed deck doesn't use up the month's allowance
@@ -368,7 +384,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         deck.id = deck_id
         deck.watermark = plan.watermark
         deck.brand = old.brand if plan.brand_kit else None
-        if deck.theme not in THEMES:
+        if not is_theme(deck.theme):
             deck.theme = old.theme
         ddir = ctx.store.dir(deck_id)
         for s in deck.slides:   # only allow images that already belong to this deck
@@ -376,6 +392,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 s.image = None
             elif s.image:
                 s.image.path = Path(s.image.path).name
+            if s.video and not (s.video.path and s.video.poster and (ddir / Path(s.video.path).name).exists()
+                    and (ddir / Path(s.video.poster).name).exists()):
+                s.video = None
+            elif s.video:
+                s.video.path, s.video.poster = Path(s.video.path).name, Path(s.video.poster).name
         deck = normalize(deck, images=True, edit=True)
         ctx.store.checkpoint(deck_id, "edit", min_gap=600)
         ctx.store.save(deck)
@@ -405,6 +426,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for sl in old.slides:      # a picture file that is gone can't come back
                 if sl.image and sl.image.path and not (ddir / Path(sl.image.path).name).exists():
                     sl.image = None
+                if sl.video and not (sl.video.path and sl.video.poster and (ddir / Path(sl.video.path).name).exists()
+                        and (ddir / Path(sl.video.poster).name).exists()):
+                    sl.video = None
+                elif sl.video:
+                    sl.video.path, sl.video.poster = Path(sl.video.path).name, Path(sl.video.poster).name
             ctx.store.checkpoint(deck_id, "before_restore")
             ctx.store.save(old)
         rev = now()
@@ -489,6 +515,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     p = ctx.store.dir(deck_id) / sl.image.path
                     if p.exists():
                         _sh.copy(p, ndir / sl.image.path)
+                if sl.video:
+                    for name in (sl.video.path, sl.video.poster):
+                        p = ctx.store.dir(deck_id) / Path(name).name
+                        if name and p.exists():
+                            _sh.copy(p, ndir / p.name)
             if deck.brand and deck.brand.logo_path and (ctx.store.dir(deck_id) / brandlogo.DECK_NAME).exists():
                 _sh.copy(ctx.store.dir(deck_id) / brandlogo.DECK_NAME, ndir / brandlogo.DECK_NAME)
             deck.id = new_id
@@ -544,6 +575,47 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ctx.store.save(deck)
         return s.model_dump() | {"rev": touch(deck_id)}
 
+    @app.post("/api/decks/{deck_id}/slides/{index}/video/search")
+    def video_search(deck_id: str, index: int, body: ImageSearch, user: dict = Depends(current_user)):
+        owned_deck(deck_id, user)
+        if ctx.videos.name == "none":
+            raise HTTPException(400, "Video clips need a free Pexels or Pixabay key in the server settings.")
+        limit_rate("vid:" + user["id"], 15, 3600)
+        deck = ctx.store.load(deck_id)
+        if not 0 <= index < len(deck.slides):
+            raise HTTPException(404, "No such slide.")
+        s = deck.slides[index]
+        if s.layout not in ("bullets_image", "image_full"):
+            s.layout = "bullets_image"
+        aspect = 13.333 / 7.5 if s.layout == "image_full" else 0.42 * 13.333 / 7.5
+        used = {sl.video.url for sl in deck.slides if sl.video}
+        ref = vid_mod.fetch_video(body.query, ctx.videos, ctx.store.dir(deck_id), aspect, used)
+        if not ref:
+            raise HTTPException(404, "No free-to-use video clip found for that search. Try other words.")
+        ctx.store.checkpoint(deck_id, "video", min_gap=120)
+        s.video, s.image_query = ref, body.query
+        ctx.store.save(deck)
+        return s.model_dump() | {"rev": touch(deck_id)}
+
+    @app.delete("/api/decks/{deck_id}/slides/{index}/video")
+    def video_remove(deck_id: str, index: int, user: dict = Depends(current_user)):
+        owned_deck(deck_id, user)
+        deck = ctx.store.load(deck_id)
+        if not 0 <= index < len(deck.slides):
+            raise HTTPException(404, "No such slide.")
+        ctx.store.checkpoint(deck_id, "video", min_gap=120)
+        deck.slides[index].video = None
+        ctx.store.save(deck)
+        return deck.slides[index].model_dump() | {"rev": touch(deck_id)}
+
+    @app.get("/api/decks/{deck_id}/videos/{name}")
+    def deck_video(deck_id: str, name: str, user: dict = Depends(current_user)):
+        owned_deck(deck_id, user)
+        p = ctx.store.dir(deck_id) / Path(name).name
+        if not p.exists() or p.suffix.lower() != ".mp4":
+            raise HTTPException(404, "Not found")
+        return FileResponse(p, media_type="video/mp4")
+
     @app.delete("/api/decks/{deck_id}/slides/{index}/image")
     def image_remove(deck_id: str, index: int, user: dict = Depends(current_user)):
         owned_deck(deck_id, user)
@@ -552,6 +624,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "No such slide.")
         ctx.store.checkpoint(deck_id, "picture", min_gap=120)
         deck.slides[index].image = None
+        deck.slides[index].video = None
         if deck.slides[index].layout in ("bullets_image", "image_full"):
             deck.slides[index].layout = "bullets"
         ctx.store.save(deck)
@@ -848,13 +921,77 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def themes():
         return list_themes()
 
+    gallery_cache: list[dict] = []
+
+    @app.get("/api/themes/gallery")
+    def theme_gallery(q: str = "", family: str = "", mode: str = "", style: str = "", font: str = "",
+                      offset: int = 0, limit: int = 60):
+        if not gallery_cache:
+            gallery_cache.extend(themegen.presets())
+        items = list_themes() + gallery_cache if not (q or family or style or font) else gallery_cache
+        words = [w for w in q.lower().split() if w]
+        if words:
+            d = themegen.describe(q, limit=60)
+            hits = [t for t in gallery_cache
+                    if all(w in (t["name"].lower() + " " + " ".join(t["tags"])) for w in words)]
+            keys = {t["key"] for t in hits}
+            items = hits + [t for t in d if t["key"] not in keys]
+        if family:
+            items = [t for t in items if t.get("family") == family]
+        if mode in ("light", "dark"):
+            items = [t for t in items if t["dark"] == (mode == "dark")]
+        if style:
+            items = [t for t in items if t.get("style") == style]
+        if font:
+            items = [t for t in items if t.get("font") == font]
+        limit = max(1, min(limit, 120))
+        return {"total": len(items), "items": items[offset:offset + limit],
+                "combinations": themegen.options()["combinations"]}
+
+    @app.get("/api/themes/options")
+    def theme_options():
+        return themegen.options()
+
+    @app.get("/api/themes/info")
+    def theme_lookup(key: str):
+        if not is_theme(key):
+            raise HTTPException(404, "Unknown theme")
+        return theme_info(key)
+
+    @app.post("/api/themes/custom")
+    def theme_custom(body: ThemeColors):
+        try:
+            c = themegen.from_brand(body.primary, body.accent, body.dark)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        key = themegen.custom_key(c, body.font if body.font in themegen.FONT else "clean",
+                                  body.style if body.style in themegen.STYLES else "minimal",
+                                  body.background if body.background in themegen.BACKGROUNDS else "solid",
+                                  body.cards if body.cards in themegen.CARDS else "soft")
+        return theme_info(key)
+
+    @app.post("/api/themes/from-image")
+    async def theme_from_image(file: UploadFile = File(...), dark: bool = False):
+        data = await file.read(8_000_001)
+        if len(data) > 8_000_000:
+            raise HTTPException(413, "Picture is over 8 MB.")
+        try:
+            cols = themegen.colors_from_image(data)
+        except Exception:
+            raise HTTPException(400, "That file isn't a picture I can read.")
+        c = themegen.from_brand(cols[0], cols[1] if len(cols) > 1 else "", dark)
+        info = theme_info(themegen.custom_key(c, "clean", "minimal", "solid", "soft"))
+        info["picked"] = cols
+        return info
+
     @app.get("/api/templates")
     def starter_templates():
         return templates_public_list()
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "version": __version__, "ai": ctx.provider.name, "images": ctx.images.name}
+        return {"ok": True, "version": __version__, "ai": ctx.provider.name, "images": ctx.images.name,
+                "videos": ctx.videos.name}
 
     # ---------------- public API v1 (X-API-Key) ----------------
     @app.post("/api/v1/generate")

@@ -56,6 +56,17 @@ class Chart(BaseModel):
         return [str(x)[:40] for x in v][:12]
 
 
+class VideoRef(BaseModel):
+    path: str = ""          # .mp4 under the deck folder
+    poster: str = ""        # .jpg under the deck folder, shown before it plays and in PDFs
+    url: str = ""
+    creator: str = ""
+    license: str = ""
+    license_url: str = ""
+    landing_url: str = ""
+    duration: float = 0.0
+
+
 class ImageRef(BaseModel):
     path: str = ""          # local file under the deck folder
     url: str = ""           # where it came from
@@ -92,6 +103,7 @@ class Slide(BaseModel):
     chart: Optional[Chart] = None
     image_query: str = ""
     image: Optional[ImageRef] = None
+    video: Optional[VideoRef] = None
     icon: str = ""
     notes: str = ""
 
@@ -157,6 +169,7 @@ class GenerateRequest(BaseModel):
     audience: str = ""
     theme: str = "radixyn"
     images: bool = True
+    videos: bool = True              # short clips on up to a few picture slides, when a video library is set up
     detail: Literal["brief", "normal", "detailed"] = "normal"
     template: str = Field(default="", max_length=40)   # starter template key, see app/templates.py
     outline: Optional[Outline] = None  # when given, slides follow it

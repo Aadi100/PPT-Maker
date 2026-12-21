@@ -74,7 +74,8 @@
               <button aria-pressed="false" data-v="brief">Brief</button><button aria-pressed="true" data-v="normal">Normal</button><button aria-pressed="false" data-v="detailed">Detailed</button></div></div>
           <div class="field full"><label class="label" for="audience">Audience <span class="subtle">(optional)</span></label>
             <input class="input" id="audience" maxlength="200" placeholder="Investors, class 10 students, shop owners…"></div>
-          <label class="switch full"><input type="checkbox" id="images" checked><span><b class="small">Photos and icons</b><br><span class="hint">Free-to-use photos with credits, and matching icons</span></span></label>
+          <label class="switch full"><input type="checkbox" id="images" checked><span><b class="small">Photos and icons</b><br><span class="hint">Free-to-use photos from Openverse, Wikimedia Commons and more, credited for you</span></span></label>
+          <label class="switch full" id="videosRow"><input type="checkbox" id="videos" checked><span><b class="small">Short video clips</b><br><span class="hint" id="videosHint">Free stock clips on a few picture slides. They play in PowerPoint.</span></span></label>
         </div>
         <div class="cta-bar">
           <div class="usage-line" id="usageLine"></div>
@@ -86,8 +87,9 @@
 
     <aside class="theme-panel c-theme card card-pad" aria-labelledby="h-theme">
       <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 id="h-theme" class="label" style="font-size:15px">Theme</h2><span class="xs subtle" id="themeName"></span></div>
-      <div class="theme-preview" style="margin-top:12px"><img id="thPrev1" alt="Cover slide in the chosen theme"><div class="row2"><img id="thPrev2" alt="Content slide in the chosen theme"><div class="xs subtle" style="align-self:center">Every slide is real PowerPoint: text, charts and tables you can edit.</div></div></div>
+      <div class="theme-preview" style="margin-top:12px"><img id="thPrev1" alt="Cover slide in the chosen theme"><div id="thPrevMini" class="hidden"></div><div class="row2"><img id="thPrev2" alt="Content slide in the chosen theme"><div class="xs subtle" style="align-self:center">Every slide is real PowerPoint: text, charts and tables you can edit.</div></div></div>
       <div class="theme-grid" id="themes" role="group" aria-label="Themes"></div>
+      <button class="btn btn-secondary" id="browseThemes" style="width:100%;margin-top:14px"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Browse 1,000+ themes</button>
     </aside>
   </div>
 </section>
@@ -188,6 +190,9 @@
             <span class="hint">Only photos that allow business use: CC0, public domain and CC BY (credited for you).</span></div>
           <div class="panel-group"><span class="section-title">Your own picture</span>
             <div class="input-row"><input type="file" id="imgUp" accept="image/*" hidden><button class="btn btn-secondary" id="imgUpBtn" style="flex:1"><svg class="icon icon-sm"><use href="/icons.svg#i-upload"/></svg>Upload</button><button class="btn btn-danger" id="imgDel"><svg class="icon icon-sm"><use href="/icons.svg#i-trash"/></svg>Remove</button></div></div>
+          <div class="panel-group" id="vidGroup"><span class="section-title">Video clip</span>
+            <div class="input-row"><input class="input" id="vidQuery" placeholder="Search, e.g. city traffic"><button class="btn btn-secondary btn-icon" id="vidGo" aria-label="Search video clips"><svg class="icon"><use href="/icons.svg#i-film"/></svg></button><button class="btn btn-ghost btn-icon" id="vidDel" aria-label="Remove the video clip"><svg class="icon"><use href="/icons.svg#i-trash"/></svg></button></div>
+            <span class="hint" id="vidHint">Free stock clips from Pexels and Pixabay. The clip plays when you click it in PowerPoint.</span></div>
           <p class="credit" id="imgCredit"></p>
         </div>
         <div class="panel hidden" data-panel="check">
@@ -256,6 +261,62 @@
     <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-ghost" id="authCancel">Cancel</button><button class="btn btn-primary" id="authSubmit">Log in</button></div>
   </form>
 </dialog>
+<dialog id="galDlg" class="dlg-gallery" aria-labelledby="galTitle">
+  <div class="gal">
+    <header class="gal-head">
+      <div><h2 id="galTitle">Themes</h2><p class="small muted" id="galSub">Ready themes, or build your own.</p></div>
+      <button class="btn btn-ghost btn-icon" id="galClose" aria-label="Close"><svg class="icon"><use href="/icons.svg#i-x"/></svg></button>
+    </header>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-gtab="gallery" aria-selected="true"><svg class="icon icon-sm"><use href="/icons.svg#i-layout-grid"/></svg>Gallery</button>
+      <button class="tab" role="tab" data-gtab="describe" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-wand-sparkles"/></svg>Describe it</button>
+      <button class="tab" role="tab" data-gtab="build" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Build your own</button>
+      <button class="tab" role="tab" data-gtab="saved" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-heart"/></svg>Saved</button>
+    </div>
+    <div class="gal-body">
+      <div data-gpanel="gallery">
+        <div class="gal-tools">
+          <div class="gal-search"><svg class="icon icon-sm"><use href="/icons.svg#i-search"/></svg><input class="input" id="galQ" type="search" placeholder="Search: ocean, luxury, dark, school, سبز…" aria-label="Search themes"></div>
+          <div class="seg" id="galMode" data-value="" style="width:auto"><button type="button" data-v="" aria-pressed="true">All</button><button type="button" data-v="light" aria-pressed="false">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div>
+          <select class="select" id="galStyle" aria-label="Slide style" style="width:auto"></select>
+          <select class="select" id="galFont" aria-label="Font" style="width:auto"></select>
+        </div>
+        <div class="gal-fams" id="galFam" role="group" aria-label="Colour"></div>
+        <div class="gal-count xs subtle" id="galCount"></div>
+        <div class="gal-grid" id="galGrid" role="listbox" aria-label="Themes"></div>
+        <div style="display:flex;justify-content:center;padding:16px 0 4px"><button class="btn btn-secondary hidden" id="galMore">Show more</button></div>
+      </div>
+      <div data-gpanel="describe" class="hidden">
+        <div class="gal-describe">
+          <div class="input-row"><input class="input" id="galDescQ" placeholder="e.g. dark green and gold, elegant, for a wedding business" aria-label="Describe your theme"><button class="btn btn-primary" id="galDescGo"><svg class="icon icon-sm"><use href="/icons.svg#i-sparkles"/></svg>Find themes</button></div>
+          <div class="chips"><button type="button" class="chip desc-chip">calm blue for a bank</button><button type="button" class="chip desc-chip">playful pastel for kids</button><button type="button" class="chip desc-chip">dark neon tech startup</button><button type="button" class="chip desc-chip">earthy warm food brand</button><button type="button" class="chip desc-chip">sabz aur sunehra</button></div>
+        </div>
+        <div class="gal-grid" id="galDescGrid" role="listbox" aria-label="Matching themes"></div>
+      </div>
+      <div data-gpanel="build" class="hidden">
+        <div class="gal-build">
+          <div class="b-controls">
+            <div class="field"><span class="label">Colours</span>
+              <div class="b-colors"><label class="b-color"><input type="color" id="bPrimary" value="#0f766e"><span class="xs">Main</span></label><label class="b-color"><input type="color" id="bAccent" value="#f59e0b"><span class="xs">Accent</span></label>
+              <input type="file" id="bLogo" accept="image/*" hidden><button type="button" class="btn btn-secondary btn-sm" id="bLogoBtn"><svg class="icon icon-sm"><use href="/icons.svg#i-pipette"/></svg>From my logo</button></div>
+              <div class="b-palettes" id="bPalettes" aria-label="Palettes"></div></div>
+            <div class="field"><span class="label">Mode</span><div class="seg" id="bMode" data-value="light"><button type="button" data-v="light" aria-pressed="true">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div></div>
+            <div class="b-row"><div class="field"><label class="label" for="bFont">Fonts</label><select class="select" id="bFont"></select></div>
+              <div class="field"><label class="label" for="bStyle">Slide style</label><select class="select" id="bStyle"></select></div></div>
+            <div class="field"><span class="label">Background</span><div class="seg" id="bBg" data-value="solid"><button type="button" data-v="solid" aria-pressed="true">Solid</button><button type="button" data-v="gradient" aria-pressed="false">Gradient</button><button type="button" data-v="glow" aria-pressed="false">Glow</button></div></div>
+            <div class="field"><span class="label">Cards</span><div class="seg" id="bCards" data-value="soft"><button type="button" data-v="soft" aria-pressed="true">Soft</button><button type="button" data-v="outline" aria-pressed="false">Outline</button><button type="button" data-v="shadow" aria-pressed="false">Shadow</button><button type="button" data-v="tint" aria-pressed="false">Tint</button></div></div>
+          </div>
+          <div class="b-preview"><div id="bPrev"></div><input class="input" id="bTitle" placeholder="Try your own title" aria-label="Preview title"><p class="hint">Text colours are adjusted for you so every slide stays easy to read.</p></div>
+        </div>
+      </div>
+      <div data-gpanel="saved" class="hidden"><div class="gal-grid" id="galSaved"></div></div>
+    </div>
+    <footer class="gal-foot">
+      <div class="gal-pick"><div id="galPickPrev" class="gal-pick-prev"></div><div><span class="xs subtle">Selected</span><br><b class="small" id="galPickName"></b></div></div>
+      <button class="btn btn-primary" id="galUse" disabled><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg>Use this theme</button>
+    </footer>
+  </div>
+</dialog>
 <dialog id="histDlg" aria-labelledby="histTitle" class="dlg-wide">
   <div class="dlg">
     <div><h2 id="histTitle">Version history</h2><p class="small muted" style="margin-top:4px">A copy is kept when the deck is made, every 10 minutes while you edit, and before the AI or a picture change touches it. The last 30 are kept.</p></div>
@@ -285,5 +346,6 @@
 <div id="toasts" aria-live="polite"></div>
 <script src="/i18n.js"></script>
 <script src="/app.js"></script>
+<script src="/themes.js"></script>
 </body>
 </html>

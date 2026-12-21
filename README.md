@@ -18,9 +18,18 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   remembered in the browser, and the public share page follows it.
 - **Honest numbers.** The AI is told not to invent statistics; charts without a source get the caption
   "Illustrative figures: check them before presenting".
-- **Licensed pictures only.** Photos come from Openverse filtered to CC0, public domain and CC BY (or Pexels
-  with a free key). CC BY photos get a caption, a credit in the notes and an "Image credits" slide. Icons are
-  Lucide (ISC license, bundled).
+- **Over 1,000 ready themes, and 172,800 ways to build your own.** 60 original colour palettes in light and
+  dark, 12 Office font pairings, 10 slide styles (side bar, top band, corner, frame, underline, soft shapes,
+  dots, edge panel, stripes, minimal), solid, gradient or glow backgrounds and 4 card styles. Every theme is
+  checked for readable contrast. The gallery has search, colour and light/dark filters, "Describe it" (type
+  "dark green and gold, elegant" or "sabz aur sunehra"), "Build your own" (pick colours, or take them from your
+  logo) and saved favourites. A theme key describes the whole theme, so nothing extra is stored.
+- **Pictures and video clips added for you, licensed only.** Photos come from every free library that is set
+  up: Openverse and Wikimedia Commons (no key, CC0, public domain and CC BY only), plus Pexels, Unsplash and
+  Pixabay with free keys. If one library fails, the next one is tried. Short stock clips from Pexels or Pixabay
+  go on up to 2 picture slides (1 on the free plan) as real PowerPoint videos with a poster frame. CC BY photos
+  get a caption; every photo and clip is credited in the notes and on a credits slide. Icons are Lucide (ISC
+  license, bundled).
 - **Cheap to run.** About 3 AI calls per deck. With DeepSeek's deepseek-flash that is roughly $0.005 per deck
   ($0.01 in DeepSeek's busy hours). Long documents are shrunk on the server first (key sentences, numbers kept).
 

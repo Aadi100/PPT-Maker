@@ -52,11 +52,11 @@ def readable_on(bg: str) -> str:
 # Small fixed words the renderer adds itself, in the deck's language.
 WORDS = {
     "en": {"source": "Source: ", "illustrative": "Illustrative figures: check them before presenting.",
-           "unit": "Values in {u}. ", "credits": "Image credits"},
+           "unit": "Values in {u}. ", "credits": "Image credits", "credits_v": "Image and video credits"},
     "ur": {"source": "ماخذ: ", "illustrative": "مثالی اعداد: پیش کرنے سے پہلے جانچ لیں۔",
-           "unit": "اعداد {u} میں۔ ", "credits": "تصاویر کے حقوق"},
+           "unit": "اعداد {u} میں۔ ", "credits": "تصاویر کے حقوق", "credits_v": "تصاویر اور ویڈیوز کے حقوق"},
     "roman_ur": {"source": "Source: ", "illustrative": "Misali figures: present karne se pehle check kar lein.",
-                 "unit": "Values {u} mein. ", "credits": "Tasaveer ke credits"},
+                 "unit": "Values {u} mein. ", "credits": "Tasaveer ke credits", "credits_v": "Tasaveer aur videos ke credits"},
 }
 
 class Renderer:
@@ -195,7 +195,25 @@ class Renderer:
         png = icon_mod.icon_png(keyword or "circle-dot", color or self.t.accent, self.cache)
         self.picture(s, png, x, y, size, size, mirror=mirror)
 
+    def video(self, sl: Slide, s, x, y, w, h) -> bool:
+        """A real PowerPoint video (plays on click), with its poster showing until then and in PDFs."""
+        v = sl.video
+        if not v or not v.path or not v.poster:
+            return False
+        mp4, poster = self.dir / Path(v.path).name, self.dir / Path(v.poster).name
+        if not mp4.exists() or not poster.exists():
+            return False
+        s.shapes.add_movie(str(mp4), Inches(self.X(x, w)), Inches(y), Inches(w), Inches(h),
+                           poster_frame_image=str(poster), mime_type="video/mp4")
+        link = v.landing_url or v.url
+        entry = f"Video: {v.creator or 'unknown'} ({v.license})" + (f" — {link}" if link else "")
+        if entry not in self.credits:
+            self.credits.append(entry)
+        return True
+
     def image(self, sl: Slide, s, x, y, w, h, caption=True) -> bool:
+        if self.video(sl, s, x, y, w, h):
+            return True
         if not sl.image or not sl.image.path:
             return False
         p = self.dir / sl.image.path
@@ -216,14 +234,36 @@ class Renderer:
     @property
     def strong_bg(self) -> str:
         """Colour for section slides: the primary colour, or the accent on dark themes (primary is light)."""
-        return self.t.accent if self.t.dark else self.t.primary
+        t = self.t
+        if not t.dark:
+            return t.primary
+        # dark themes: a deep shade of the accent, so section slides stay calm rather than neon
+        return mix(t.accent, t.bg, 0.45) if t.key.startswith(("g-", "x-")) else t.accent
 
     def new_slide(self, dark_bg=False):
         s = self.prs.slides.add_slide(self.blank)
+        t = self.t
         bg = s.background.fill
-        bg.solid()
-        bg.fore_color.rgb = rgb(self.strong_bg if dark_bg else self.t.bg)
+        base = self.strong_bg if dark_bg else t.bg
+        if t.bg_style == "gradient":
+            # a gentle diagonal blend; section slides blend the strong colour toward a darker shade
+            end = mix(base, "000000", 0.28) if dark_bg else (t.bg2 or mix(t.bg, t.accent, 0.1))
+            bg.gradient()
+            bg.gradient_angle = 35
+            stops = bg.gradient_stops
+            stops[0].color.rgb = rgb(base)
+            stops[0].position = 0.0
+            stops[1].color.rgb = rgb(end)
+            stops[1].position = 1.0
+        else:
+            bg.solid()
+            bg.fore_color.rgb = rgb(base)
         self.n += 1
+        if t.bg_style == "glow":
+            glow = mix(base, "FFFFFF", 0.35) if dark_bg else (t.bg2 or mix(t.bg, t.primary, 0.12))
+            self.rect(s, W - 4.6, -3.2, 7.4, 7.4, glow, MSO_SHAPE.OVAL, alpha=0.55, mirror=False)
+            self.rect(s, -2.6, H - 2.4, 5.0, 5.0, mix(glow, t.accent, 0.3), MSO_SHAPE.OVAL, alpha=0.35,
+                      mirror=False)
         return s
 
     def decorate(self, s, sl: Slide):
@@ -243,6 +283,24 @@ class Renderer:
             sh.fill.background()
             sh.line.color.rgb = rgb(t.accent)
             sh.line.width = Pt(1.25)
+        elif st == "underline":
+            self.rect(s, MARGIN + 0.08, TITLE_Y + TITLE_H + 0.02, 1.3, 0.07, t.accent)
+            self.rect(s, MARGIN + 1.46, TITLE_Y + TITLE_H + 0.02, 0.3, 0.07, t.accent2)
+        elif st == "blob":
+            self.rect(s, W - 1.5, -1.9, 3.3, 3.0, t.accent, MSO_SHAPE.OVAL, alpha=0.13)
+            self.rect(s, W - 0.75, 0.55, 0.9, 0.9, t.accent2, MSO_SHAPE.OVAL, alpha=0.22)
+            self.rect(s, -1.3, H - 1.0, 2.4, 2.4, t.primary, MSO_SHAPE.OVAL, alpha=0.08)
+        elif st == "dots":
+            for r in range(3):
+                for c in range(7):
+                    self.rect(s, W - MARGIN - 0.07 - c * 0.17, 0.1 + r * 0.11, 0.06, 0.06,
+                              t.accent if (r + c) % 4 else t.accent2, MSO_SHAPE.OVAL, alpha=0.75)
+        elif st == "edge":
+            self.rect(s, W - 0.32, 0, 0.32, H, t.primary, alpha=0.9)
+            self.rect(s, W - 0.32, 0.9, 0.32, 1.1, t.accent)
+        elif st == "stripe":
+            for i, c in enumerate((t.primary, t.accent, t.accent2)):
+                self.rect(s, 0.12 + i * 0.13, 0, 0.07, H, c, alpha=0.9 - i * 0.15)
         self.footer(s)
 
     def footer(self, s, on_dark=False):
@@ -296,6 +354,14 @@ class Renderer:
         s = self.new_slide()
         has_img = self.image(sl, s, W * 0.55, 0, W * 0.45, H, caption=True) if not closing else False
         tw = (W * 0.55 - MARGIN - 0.4) if has_img else (W - 2 * MARGIN - 1.0)
+        split = not has_img and t.style in ("edge", "stripe", "dots")
+        if split:   # a colour panel on the cover instead of a photo
+            px = W * 0.64
+            sb = self.strong_bg
+            self.rect(s, px, 0, W - px, H, sb)
+            self.rect(s, px + 0.9, 1.1, 3.2, 3.2, mix(sb, readable_on(sb), 0.18), MSO_SHAPE.OVAL, alpha=0.6)
+            self.rect(s, px + 2.4, 3.6, 2.2, 2.2, mix(sb, t.accent2, 0.55), MSO_SHAPE.OVAL, alpha=0.7)
+            tw = px - MARGIN - 0.5
         self.rect(s, MARGIN, 2.35, 1.2, 0.09, t.accent)
         self.text(s, MARGIN, 2.6, tw, 2.2, sl.title or self.deck.title, max_pt=54 if not closing else 60,
                   min_pt=28, bold=True, heading=True, color=t.primary if not t.dark else t.text,
@@ -307,7 +373,7 @@ class Renderer:
             self.logo(s, MARGIN, 0.75, min(2.6, tw), 0.75, on_dark=t.dark)
             meta = " · ".join(x for x in [self.deck.author, _dt.date.today().strftime("%B %Y")] if x)
             self.text(s, MARGIN, 6.2, tw, 0.4, meta, size=12, color=t.muted)
-        if t.style == "corner" or not has_img:
+        if (t.style == "corner" or not has_img) and not split:
             self.rect(s, W - 2.2, H - 2.2, 3.4, 3.4, t.accent, MSO_SHAPE.OVAL, alpha=0.15)
             self.rect(s, W - 3.0, H - 1.2, 0.7, 0.7, t.accent2, MSO_SHAPE.OVAL, alpha=0.45)
         if self.deck.watermark:
@@ -403,7 +469,27 @@ class Renderer:
         return s
 
     def card(self, s, x, y, w, h, fill=None):
-        return self.rect(s, x, y, w, h, fill or self.t.surface, MSO_SHAPE.ROUNDED_RECTANGLE)
+        t = self.t
+        if fill:
+            return self.rect(s, x, y, w, h, fill, MSO_SHAPE.ROUNDED_RECTANGLE)
+        if t.cards == "outline":
+            return self.rect(s, x, y, w, h, t.bg, MSO_SHAPE.ROUNDED_RECTANGLE,
+                             line=mix(t.primary, t.bg, 0.55 if not t.dark else 0.35))
+        if t.cards == "tint":
+            return self.rect(s, x, y, w, h, mix(t.surface, t.accent, 0.16 if t.dark else 0.08),
+                             MSO_SHAPE.ROUNDED_RECTANGLE)
+        sh = self.rect(s, x, y, w, h, t.surface if not t.dark or t.cards != "shadow" else mix(t.surface, "FFFFFF", 0.04),
+                       MSO_SHAPE.ROUNDED_RECTANGLE)
+        if t.cards == "shadow":
+            sp = sh._element.spPr
+            eff = sp.find(qn("a:effectLst"))
+            if eff is None:
+                eff = etree.SubElement(sp, qn("a:effectLst"))
+            sd = etree.SubElement(eff, qn("a:outerShdw"), blurRad="190500", dist="38100", dir="5400000",
+                                  algn="t", rotWithShape="0")
+            clr = etree.SubElement(sd, qn("a:srgbClr"), val="000000")
+            etree.SubElement(clr, qn("a:alpha"), val="22000" if not t.dark else "45000")
+        return sh
 
     def l_two_column(self, sl: Slide):
         s = self.new_slide()
@@ -795,7 +881,8 @@ class Renderer:
 
     def l_credits(self):
         s = self.new_slide()
-        credits = WORDS.get(self.deck.language, WORDS["en"])["credits"]
+        words = WORDS.get(self.deck.language, WORDS["en"])
+        credits = words["credits_v" if any(c.startswith("Video:") for c in self.credits) else "credits"]
         self.decorate(s, Slide(title=credits))
         self.text(s, MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, credits, max_pt=32, min_pt=20, bold=True,
                   heading=True, color=self.t.primary if not self.t.dark else self.t.text,
@@ -805,6 +892,10 @@ class Renderer:
 
     # ---------- driver ----------
     def _has_image(self, sl: Slide) -> bool:
+        v = sl.video
+        if v and v.path and v.poster and (self.dir / Path(v.path).name).exists() and \
+                (self.dir / Path(v.poster).name).exists():
+            return True
         return bool(sl.image and sl.image.path and (self.dir / sl.image.path).exists())
 
     def effective_layout(self, sl: Slide) -> str:
@@ -846,12 +937,14 @@ class Renderer:
         for sl in self.deck.slides:
             self._footer_logo = None
             lay = self.effective_layout(sl)
-            self._photo_slide = lay == "bullets_image" and bool(sl.image and sl.image.path)
+            self._photo_slide = lay == "bullets_image" and self._has_image(sl)
             s = dispatch.get(lay, self.l_bullets)(sl)
             self.footer_logo()
             notes = sl.notes or ""
             if sl.image and sl.image.credit:
                 notes += f"\n\nImage: {sl.image.credit}. {sl.image.landing_url or sl.image.url}"
+            if sl.video and sl.video.path:
+                notes += f"\n\nVideo: {sl.video.creator} ({sl.video.license}). {sl.video.landing_url or sl.video.url}"
             if notes.strip():
                 s.notes_slide.notes_text_frame.text = notes.strip()
         if self.credits:

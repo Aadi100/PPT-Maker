@@ -3,13 +3,19 @@
 Sources:
 - openverse (default, no key): only CC0, Public Domain Mark and CC BY images. We skip BY-SA (share-alike
   would follow into the edited picture) and every NC/ND license. CC BY needs a credit, which we add.
+- wikimedia (no key): Wikimedia Commons, only CC0, public domain and CC BY files, credited.
 - pexels (free key): Pexels License, no credit needed, but we still keep it in the notes.
+- unsplash (free key): Unsplash License, no credit needed; we still keep it and tell Unsplash about the download.
+- pixabay (free key): Pixabay Content License, no credit needed.
+- auto (default): every source above that is set up, keyed ones first, until enough photos are found.
 - none: no photos; layouts fall back to icons and shapes.
 """
 from __future__ import annotations
 
 import hashlib
+import html
 import io
+import re
 import threading
 import time
 from pathlib import Path
@@ -82,13 +88,132 @@ class PexelsSource(ImageSource):
                 for p in r.json().get("photos", [])]
 
 
+class WikimediaSource(ImageSource):
+    name = "wikimedia"
+    OK = re.compile(r"^(cc0|public domain|pd\b|pdm|cc by \d(\.\d)?$|cc-by-\d(\.\d)?$|cc by$)", re.I)
+
+    def __init__(self, timeout: float = 15.0):
+        self.timeout = timeout
+
+    def search(self, query: str, n: int = 5) -> list[ImageRef]:
+        params = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": "6",
+                  "gsrsearch": f"{query} filetype:bitmap", "gsrlimit": str(min(30, n * 4)), "prop": "imageinfo",
+                  "iiprop": "url|extmetadata|size|mime", "iiurlwidth": "1600"}
+        r = httpx.get("https://commons.wikimedia.org/w/api.php", params=params, timeout=self.timeout,
+                      headers={"User-Agent": UA})
+        r.raise_for_status()
+        pages = sorted((r.json().get("query") or {}).get("pages", {}).values(), key=lambda p: p.get("index", 0))
+        out = []
+        for p in pages:
+            info = (p.get("imageinfo") or [{}])[0]
+            if info.get("mime") not in ("image/jpeg", "image/png", "image/webp"):
+                continue
+            if (info.get("width") or 0) < 800 or (info.get("width") or 0) < (info.get("height") or 0):
+                continue          # landscape only, big enough for a slide
+            meta = info.get("extmetadata") or {}
+            lic = (meta.get("LicenseShortName") or {}).get("value", "").strip()
+            if not self.OK.match(lic):
+                continue          # no share-alike, non-commercial or no-derivatives files
+            artist = html.unescape(re.sub(r"<[^>]+>", "", (meta.get("Artist") or {}).get("value", ""))).strip()
+            title = re.sub(r"^File:|\.[a-z]+$", "", p.get("title", ""), flags=re.I)
+            name = "CC0" if lic.lower().startswith("cc0") else "Public Domain" if "public" in lic.lower() or \
+                lic.lower().startswith("pd") else lic.upper().replace("CC-BY-", "CC BY ").replace("CC BY", "CC BY")
+            out.append(ImageRef(url=info.get("thumburl") or info.get("url", ""), title=title[:120],
+                                creator=artist[:80], license=name,
+                                license_url=(meta.get("LicenseUrl") or {}).get("value", ""),
+                                landing_url=info.get("descriptionurl", "")))
+        return out[:n]
+
+
+class UnsplashSource(ImageSource):
+    name = "unsplash"
+
+    def __init__(self, key: str, timeout: float = 15.0):
+        self.key, self.timeout = key, timeout
+
+    def search(self, query: str, n: int = 5) -> list[ImageRef]:
+        r = httpx.get("https://api.unsplash.com/search/photos",
+                      params={"query": query, "orientation": "landscape", "per_page": n, "content_filter": "high"},
+                      headers={"Authorization": f"Client-ID {self.key}", "Accept-Version": "v1", "User-Agent": UA},
+                      timeout=self.timeout)
+        r.raise_for_status()
+        out = []
+        for p in r.json().get("results", []):
+            ref = ImageRef(url=(p.get("urls") or {}).get("regular", ""), title=(p.get("alt_description") or "")[:120],
+                           creator=((p.get("user") or {}).get("name") or "")[:80], license="Unsplash License",
+                           license_url="https://unsplash.com/license",
+                           landing_url=(p.get("links") or {}).get("html", ""))
+            ref._ping = (p.get("links") or {}).get("download_location", "")  # type: ignore[attr-defined]
+            out.append(ref)
+        return out
+
+    def used(self, ref: ImageRef) -> None:
+        """Unsplash asks apps to report each photo they use."""
+        ping = getattr(ref, "_ping", "")
+        if ping.startswith("https://api.unsplash.com/"):
+            try:
+                httpx.get(ping, headers={"Authorization": f"Client-ID {self.key}", "User-Agent": UA}, timeout=5)
+            except Exception:
+                pass
+
+
+class PixabaySource(ImageSource):
+    name = "pixabay"
+
+    def __init__(self, key: str, timeout: float = 15.0):
+        self.key, self.timeout = key, timeout
+
+    def search(self, query: str, n: int = 5) -> list[ImageRef]:
+        r = httpx.get("https://pixabay.com/api/", params={"key": self.key, "q": query[:100], "image_type": "photo",
+                                                          "orientation": "horizontal", "safesearch": "true",
+                                                          "per_page": max(3, min(n, 20))},
+                      headers={"User-Agent": UA}, timeout=self.timeout)
+        r.raise_for_status()
+        return [ImageRef(url=h.get("largeImageURL", ""), title=(h.get("tags") or "")[:120],
+                         creator=(h.get("user") or "")[:80], license="Pixabay License",
+                         license_url="https://pixabay.com/service/license-summary/",
+                         landing_url=h.get("pageURL", "")) for h in r.json().get("hits", [])][:n]
+
+
+class MultiSource(ImageSource):
+    """Ask each source in turn until there are enough results; a source that fails is skipped."""
+    name = "auto"
+
+    def __init__(self, sources: list[ImageSource]):
+        self.sources = sources
+        self.name = "+".join(x.name for x in sources) or "none"
+
+    def search(self, query: str, n: int = 5) -> list[ImageRef]:
+        out: list[ImageRef] = []
+        for src in self.sources:
+            try:
+                got = src.search(query, n)
+            except Exception:
+                continue
+            for ref in got:
+                ref._src = src  # type: ignore[attr-defined]
+            out.extend(got)
+            if len(out) >= n:
+                break
+        return out
+
+
 def get_source(settings: Settings) -> ImageSource:
     if not settings.images_enabled:
         return ImageSource()
-    if settings.image_source == "pexels" and settings.pexels_api_key:
-        return PexelsSource(settings.pexels_api_key)
-    if settings.image_source == "openverse":
+    keyed = {"pexels": (PexelsSource, settings.pexels_api_key), "unsplash": (UnsplashSource, settings.unsplash_key),
+             "pixabay": (PixabaySource, settings.pixabay_key)}
+    choice = settings.image_source
+    if choice in keyed:
+        cls, key = keyed[choice]
+        return cls(key) if key else MultiSource([OpenverseSource(), WikimediaSource()])
+    if choice == "openverse":
         return OpenverseSource()
+    if choice == "wikimedia":
+        return WikimediaSource()
+    if choice == "auto":
+        srcs: list[ImageSource] = [cls(key) for cls, key in keyed.values() if key]
+        return MultiSource(srcs + [OpenverseSource(), WikimediaSource()])
     return ImageSource()
 
 
@@ -151,5 +276,8 @@ def fetch_for(query: str, source: ImageSource, dest_dir: Path, aspect: float,
             ref.path = name
             if used is not None:
                 used.add(ref.url)
+            src = getattr(ref, "_src", source)
+            if hasattr(src, "used"):
+                src.used(ref)
             return ref
     return None

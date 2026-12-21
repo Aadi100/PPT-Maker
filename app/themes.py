@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from . import themegen
+
 
 @dataclass(frozen=True)
 class Theme:
@@ -21,8 +23,11 @@ class Theme:
     heading_font: str = "Calibri"
     body_font: str = "Calibri"
     urdu_font: str = "Urdu Typesetting"
-    style: str = "bar"   # bar | band | corner | minimal | frame
+    style: str = "bar"   # bar | band | corner | minimal | frame | underline | blob | dots | edge | stripe
     chart_colors: tuple = ()
+    bg2: str = ""        # second background colour for gradient or glow backgrounds
+    bg_style: str = "solid"   # solid | gradient | glow
+    cards: str = "soft"       # soft | outline | shadow | tint
 
     def palette(self) -> list[str]:
         return list(self.chart_colors or (self.primary, self.accent, self.accent2, self.muted))
@@ -50,8 +55,15 @@ THEMES: dict[str, Theme] = {t.key: t for t in [
 ]}
 
 
+def is_theme(key: str) -> bool:
+    return key in THEMES or themegen.parse(key) is not None
+
+
 def get_theme(key: str, brand=None) -> Theme:
-    t = THEMES.get(key) or THEMES["radixyn"]
+    t = THEMES.get(key)
+    if t is None:
+        f = themegen.parse(key)
+        t = Theme(key=key, **f) if f else THEMES["radixyn"]
     if brand is not None:
         changes = {}
         if getattr(brand, "primary", ""):
@@ -71,5 +83,13 @@ def get_theme(key: str, brand=None) -> Theme:
 def list_themes() -> list[dict]:
     return [{"key": t.key, "name": t.name, "dark": t.dark, "bg": t.bg, "surface": t.surface, "text": t.text,
              "muted": t.muted, "primary": t.primary, "accent": t.accent, "accent2": t.accent2,
-             "heading_font": t.heading_font, "body_font": t.body_font, "style": t.style}
+             "heading_font": t.heading_font, "body_font": t.body_font, "style": t.style, "bg2": t.bg2,
+             "cards": t.cards, "family": "featured", "tags": ["featured", "dark" if t.dark else "light"]}
             for t in THEMES.values()]
+
+
+def theme_info(key: str) -> dict:
+    t = get_theme(key)
+    return {"key": key, "name": t.name, "dark": t.dark, "bg": t.bg, "bg2": t.bg2, "surface": t.surface,
+            "text": t.text, "muted": t.muted, "primary": t.primary, "accent": t.accent, "accent2": t.accent2,
+            "heading_font": t.heading_font, "body_font": t.body_font, "style": t.style, "cards": t.cards, "bg_style": t.bg_style}

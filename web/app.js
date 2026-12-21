@@ -174,16 +174,31 @@ $("#slPlus").onclick = () => { const mx = ME ? ME.limits.max_slides : 10; if (fo
 
 function renderThemes() {
   const box = $("#themes"); box.innerHTML = "";
-  THEMES.forEach((t) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "theme-opt"; b.setAttribute("aria-pressed", String(t.key === form.theme));
-    b.innerHTML = `<img src="/themes/${t.key}-1.jpg" alt="" loading="lazy"><span>${esc(t.name)}</span>`;
+  const cur = (typeof themeOf === "function" && themeOf(form.theme)) || THEMES[0];
+  const featured = THEMES.some((t) => t.key === cur.key);
+  const list = featured ? THEMES : [cur, ...THEMES.slice(0, 8)];
+  list.forEach((t) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "theme-opt"; b.setAttribute("aria-pressed", String(t.key === cur.key));
+    const isF = THEMES.some((x) => x.key === t.key);
+    b.innerHTML = `${isF ? `<img src="/themes/${t.key}-1.jpg" alt="" loading="lazy">` : miniSlide(t, "Aa")}<span>${esc(t.name)}</span>`;
     b.onclick = () => { form.theme = t.key; renderThemes(); };
     box.append(b);
   });
-  const cur = THEMES.find((t) => t.key === form.theme) || THEMES[0];
-  $("#thPrev1").src = `/themes/${cur.key}-1.jpg`; $("#thPrev2").src = `/themes/${cur.key}-2.jpg`; $("#themeName").textContent = cur.name;
-  $("#edTheme").innerHTML = THEMES.map((t) => `<option value="${t.key}">${esc(t.name)}</option>`).join("");
+  $("#thPrev1").classList.toggle("hidden", !featured); $("#thPrev2").classList.toggle("hidden", !featured);
+  $("#thPrevMini").classList.toggle("hidden", featured);
+  if (featured) { $("#thPrev1").src = `/themes/${cur.key}-1.jpg`; $("#thPrev2").src = `/themes/${cur.key}-2.jpg`; }
+  else $("#thPrevMini").innerHTML = miniSlide(cur, $("#topic").value.trim().slice(0, 40) || "Your presentation");
+  $("#themeName").textContent = cur.name;
+  paintEdTheme();
 }
+function paintEdTheme(key) {
+  key = key || (ED.deck ? ED.deck.theme : form.theme);
+  const extra = THEMES.some((t) => t.key === key) ? [] : [themeOf(key) || { key, name: tr("Custom theme") }];
+  $("#edTheme").innerHTML = extra.concat(THEMES).map((t) => `<option value="${t.key}">${esc(t.name)}</option>`).join("") +
+    `<option value="__browse">${esc(tr("Browse all themes…"))}</option>`;
+  $("#edTheme").value = key;
+}
+$("#browseThemes").onclick = () => openGallery(form.theme, (t) => { form.theme = t.key; renderThemes(); toast(tr("Theme set: {n}", { n: t.name })); });
 
 $("#btnFile").addEventListener("click", () => $("#file").click());
 $("#file").addEventListener("change", (e) => e.target.files[0] && uploadSource(e.target.files[0]));
@@ -206,7 +221,7 @@ async function uploadSource(f) {
 }
 function formBody() {
   const text = $("#topic").value.trim();
-  const b = { template: form.template, slides: form.slides, language: $("#language").dataset.value, tone: $("#tone").value, detail: $("#detail").dataset.value, audience: $("#audience").value.trim(), theme: form.theme, images: $("#images").checked };
+  const b = { template: form.template, slides: form.slides, language: $("#language").dataset.value, tone: $("#tone").value, detail: $("#detail").dataset.value, audience: $("#audience").value.trim(), theme: form.theme, images: $("#images").checked, videos: $("#images").checked && $("#videos").checked };
   if (form.source) { b.source_id = form.source.source_id; b.topic = text.slice(0, 1900); }
   else if (text.length > 400) { b.text = text; b.topic = ""; }
   else b.topic = text;
@@ -251,7 +266,7 @@ function renderOutline() {
   });
   const b = outline._body || {};
   $("#sumSlides").textContent = outline.slides.length; $("#sumLang").textContent = LANG_NAMES[b.language] || "English";
-  $("#sumTone").textContent = $("#tone").selectedOptions[0].textContent; $("#sumTheme").textContent = (THEMES.find((t) => t.key === form.theme) || {}).name || "";
+  $("#sumTone").textContent = $("#tone").selectedOptions[0].textContent; $("#sumTheme").textContent = (themeOf(form.theme) || {}).name || "";
 }
 $("#olAdd").addEventListener("click", () => {
   if (outline.slides.length >= ME.limits.max_slides) return toast(tr("Your plan allows up to {n} slides. Upgrade for more.", { n: ME.limits.max_slides }), "err");
@@ -304,7 +319,8 @@ async function openDeck(id) {
   try {
     const d = await api("/api/decks/" + id);
     ED.rev = d.rev; delete d.rev; ED.deck = d; ED.saved = JSON.stringify(d); ED.past = []; ED.future = []; ED.cur = 0;
-    $("#deckTitle").value = d.title; $("#edTheme").value = d.theme; $("#trLang").value = d.language === "en" ? "ur" : "en";
+    await ensureTheme(d.theme);
+    $("#deckTitle").value = d.title; paintEdTheme(d.theme); $("#trLang").value = d.language === "en" ? "ur" : "en";
     $("#dlPptx").href = `/api/decks/${id}/export.pptx`; $("#dlPdf").href = `/api/decks/${id}/export.pdf`;
     setState("saved"); renderEditor(true); runCheck();
   } catch (e) { toast(e.message, "err"); go("decks"); }
@@ -363,7 +379,10 @@ function renderInspector() {
   $("#sTitle").value = s.title; $("#notes").value = s.notes || ""; $("#imgQuery").value = s.image_query || "";
   $("#sTitle").dir = $("#notes").dir = ED.deck.language === "ur" ? "rtl" : "auto";
   const im = s.image;
-  $("#imgCredit").textContent = im ? (im.license === "Uploaded" ? "Your own picture." : `${im.title || "Photo"} by ${im.creator || "unknown"}, ${im.license}. Credited in the deck.`) : "This slide has no picture.";
+  const vd = s.video;
+  $("#imgCredit").textContent = (im ? (im.license === "Uploaded" ? tr("Your own picture.") : `${im.title || "Photo"} by ${im.creator || "unknown"}, ${im.license}. ${tr("Credited in the deck.")}`) : tr("This slide has no picture.")) +
+    (vd ? " " + tr("Video clip by {c}, {l}.", { c: vd.creator || "unknown", l: vd.license }) : "");
+  $("#vidQuery").value = s.image_query || ""; $("#vidDel").disabled = !vd;
   renderFields(s);
 }
 const lines = (v) => v.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -464,7 +483,14 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("beforeunload", (e) => { if (ED.deck && JSON.stringify(ED.deck) !== ED.saved) { e.preventDefault(); e.returnValue = ""; } });
 
 $("#deckTitle").addEventListener("input", (e) => { ED.deck.title = e.target.value; edited(); });
-$("#edTheme").addEventListener("change", (e) => { ED.deck.theme = e.target.value; commit(); });
+$("#edTheme").addEventListener("change", (e) => {
+  if (e.target.value === "__browse") {
+    paintEdTheme();
+    openGallery(ED.deck.theme, (t) => { ED.deck.theme = t.key; paintEdTheme(t.key); commit(); });
+    return;
+  }
+  ED.deck.theme = e.target.value; commit();
+});
 $("#sTitle").addEventListener("input", (e) => { ED.deck.slides[ED.cur].title = e.target.value; edited(); });
 $("#notes").addEventListener("input", (e) => { ED.deck.slides[ED.cur].notes = e.target.value; edited(); });
 $("#layout").addEventListener("change", (e) => {
@@ -478,8 +504,8 @@ $("#sDown").onclick = () => { const a = ED.deck.slides, i = ED.cur; if (i < a.le
 $("#sDup").onclick = () => { ED.deck.slides.splice(ED.cur + 1, 0, JSON.parse(JSON.stringify(ED.deck.slides[ED.cur]))); ED.cur++; commit(); };
 $("#sDel").onclick = () => { if (ED.deck.slides.length <= 1) return; ED.deck.slides.splice(ED.cur, 1); ED.cur = Math.max(0, ED.cur - 1); commit(); toast("Slide deleted. Press Undo to bring it back."); };
 
-$$(".tab").forEach((t) => t.addEventListener("click", () => {
-  ED.tab = t.dataset.tab; $$(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
+$$(".tab[data-tab]").forEach((t) => t.addEventListener("click", () => {
+  ED.tab = t.dataset.tab; $$(".tab[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === t)));
   $$(".panel").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== ED.tab));
   if (ED.tab === "check") runCheck();
 }));
@@ -517,6 +543,13 @@ $("#imgUp").addEventListener("change", async (e) => {
   if (r) applySlide(i, r); e.target.value = "";
 });
 $("#imgDel").onclick = async () => { const i = ED.cur; if (!ED.deck.slides[i].image) return; const r = await serverEdit("Removing the picture…", () => api(`/api/decks/${ED.deck.id}/slides/${i}/image`, { method: "DELETE" })); if (r) applySlide(i, r); };
+$("#vidGo").onclick = async () => {
+  const q = $("#vidQuery").value.trim(); if (!q) return $("#vidQuery").focus(); const i = ED.cur;
+  const r = await serverEdit("Finding a free-to-use video clip…", () => api(`/api/decks/${ED.deck.id}/slides/${i}/video/search`, { method: "POST", json: { query: q } }));
+  if (r) applySlide(i, r);
+};
+$("#vidQuery").addEventListener("keydown", (e) => e.key === "Enter" && $("#vidGo").click());
+$("#vidDel").onclick = async () => { const i = ED.cur; if (!ED.deck.slides[i].video) return; const r = await serverEdit("Removing the video clip…", () => api(`/api/decks/${ED.deck.id}/slides/${i}/video`, { method: "DELETE" })); if (r) applySlide(i, r); };
 $("#trGo").onclick = async () => { await ED.flush(); startJob(`/api/decks/${ED.deck.id}/translate`, { language: $("#trLang").value }, tr("Making a copy in {n}", { n: $("#trLang").selectedOptions[0].textContent }), COPY_STEPS); };
 
 async function runCheck() {
@@ -668,17 +701,18 @@ async function startPresenting(presenter) {
 
 /* fallback slide drawing (used only when the server can't draw real slide images) */
 function slideHTML(s, i) {
-  const t = THEMES.find((x) => x.key === ED.deck.theme) || THEMES[0], rtl = ED.deck.language === "ur", c = (k) => "#" + t[k];
-  const img = s.image && s.image.path ? `/api/decks/${ED.deck.id}/images/${encodeURIComponent(s.image.path)}` : "";
+  const t = themeOf(ED.deck.theme) || THEMES[0], rtl = ED.deck.language === "ur", c = (k) => "#" + t[k];
+  const pic = s.video && s.video.poster ? s.video.poster : s.image && s.image.path ? s.image.path : "";
+  const img = pic ? `/api/decks/${ED.deck.id}/images/${encodeURIComponent(pic)}` : "";
   const tc = t.dark ? c("text") : c("primary"), list = (a) => `<ul>${(a || []).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`, L = s.layout;
   const head = `<div class="t" style="color:${tc}">${esc(s.title)}</div>`;
   let body;
   if (L === "title" || L === "closing") body = `${img && L === "title" ? `<div class="img" style="${rtl ? "left" : "right"}:0;background-image:url('${img}')"></div>` : ""}<div class="big" style="color:${tc}">${esc(s.title)}</div><div class="sub">${esc(s.subtitle)}</div>`;
   else if (L === "section") body = `<div class="big" style="color:#fff">${esc(s.title)}</div><div class="sub" style="color:#fff">${esc(s.subtitle)}</div>`;
-  else if ((L === "bullets_image" || L === "image_full") && img) body = head + `<div style="width:52%">${list(s.bullets)}</div><div class="img" style="${rtl ? "left" : "right"}:0;background-image:url('${img}')"></div>`;
+  else if ((L === "bullets_image" || L === "image_full") && img) body = head + `<div style="width:52%">${list(s.bullets)}</div><div class="img" style="${rtl ? "left" : "right"}:0;background-image:url('${img}')">${s.video ? `<span class="play">${ic("play", "icon")}</span>` : ""}</div>`;
   else if (ITEM_LAYOUTS.includes(L) && s.items.length) body = head + `<div class="cards" style="grid-template-columns:repeat(${Math.min(s.items.length, 3)},1fr)">${s.items.map((it) => `<div class="cardx" style="background:${c("surface")}">${it.value ? `<div class="val" style="color:${c("accent")}">${esc(it.value)}</div>` : ""}<b style="color:${tc}">${esc(it.title)}</b>${esc(it.text)}</div>`).join("")}</div>`;
   else body = head + list(s.bullets.length ? s.bullets : s.items.map((x) => x.title).concat(s.left_bullets, s.right_bullets));
-  return `<div class="s" dir="${rtl ? "rtl" : "ltr"}" style="background:${L === "section" ? (t.dark ? c("accent") : c("primary")) : c("bg")};color:${c("text")}">${body}</div>`;
+  return `<div class="s" dir="${rtl ? "rtl" : "ltr"}" style="background:${L === "section" ? (t.dark ? c("accent") : c("primary")) : t.bg2 && t.bg_style === "gradient" ? `linear-gradient(125deg,${c("bg")},#${t.bg2})` : c("bg")};color:${c("text")}">${body}</div>`;
 }
 
 /* ---------------- decks ---------------- */
@@ -783,6 +817,10 @@ $("#keyNew").onclick = async () => {
 
 /* ---------------- start ---------------- */
 (async () => {
+  api("/api/health").then((h) => {
+    const on = h.videos && h.videos !== "none";
+    $("#vidGroup").classList.toggle("hidden", !on); $("#videosRow").classList.toggle("hidden", !on);
+  }).catch(() => {});
   try { THEMES = await api("/api/themes"); renderThemes(); await loadMe(); TEMPLATES = await api("/api/templates").catch(() => []); renderTemplates(); }
   catch (e) { toast("Can't reach the server: " + e.message, "err", 9000); }
   route();

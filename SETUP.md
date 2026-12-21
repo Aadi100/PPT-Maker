@@ -46,6 +46,13 @@ For real decks, create an API key at platform.deepseek.com (it needs a small pre
 writes better and costs about 3 times more. DeepSeek charges double on weekdays 01:00-04:00 and 06:00-10:00 UTC
 (6-9 AM and 11 AM-3 PM in Pakistan).
 
+**Pictures and video clips.** `RS_IMAGE_SOURCE=auto` (the default) uses Openverse and Wikimedia Commons with no
+key. For more and better photos, add free keys: `PEXELS_API_KEY` (pexels.com/api), `UNSPLASH_ACCESS_KEY`
+(unsplash.com/developers) and `PIXABAY_API_KEY` (pixabay.com/api/docs). Video clips need a Pexels or Pixabay
+key; without one, decks get photos only and the video switch is hidden. `RS_MAX_VIDEOS` sets clips per deck on
+paid plans (default 2; free accounts get 1). Each clip is up to 40 seconds and 25 MB, so decks with clips are
+bigger to download.
+
 ## 4. Start it
 ```bash
 sudo cp deploy/radixyn-slides.service /etc/systemd/system/

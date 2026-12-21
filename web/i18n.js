@@ -2,6 +2,33 @@
 /* Interface language: English or Urdu (right to left). Strings are looked up by their English text;
    anything without a translation stays in English. Deck content (titles, slides) is never translated here. */
 const UR = {
+  // themes gallery, videos (round 11)
+  "Themes": "تھیمز", "Gallery": "گیلری", "Describe it": "بیان کریں", "Build your own": "اپنی بنائیں", "Saved": "محفوظ",
+  "Browse 1,000+ themes": "1,000 سے زیادہ تھیمز دیکھیں", "Use this theme": "یہ تھیم لگائیں", "Selected": "منتخب",
+  "All": "سب", "Light": "روشن", "Dark": "گہری", "Any style": "کوئی بھی انداز", "Any font": "کوئی بھی فونٹ",
+  "All colours": "تمام رنگ", "Show more": "مزید دکھائیں", "Find themes": "تھیمز ڈھونڈیں", "Colours": "رنگ", "Main": "مین",
+  "Accent": "نمایاں رنگ", "From my logo": "میرے لوگو سے", "Mode": "انداز", "Fonts": "فونٹس", "Slide style": "سلائیڈ کا انداز",
+  "Background": "پس منظر", "Solid": "سادہ", "Gradient": "گریڈیئنٹ", "Glow": "روشنی", "Cards": "کارڈز", "Soft": "نرم",
+  "Outline": "خاکہ", "Shadow": "سایہ", "Tint": "ہلکا رنگ", "Try your own title": "اپنا عنوان لکھ کر دیکھیں",
+  "Text colours are adjusted for you so every slide stays easy to read.": "متن کے رنگ خود ٹھیک کیے جاتے ہیں تاکہ ہر سلائیڈ آسانی سے پڑھی جائے۔",
+  "Ready themes, or build your own.": "تیار تھیمز، یا اپنی بنائیں۔",
+  "{a} ready themes, or build your own from {b} combinations.": "{a} تیار تھیمز، یا {b} امتزاج میں سے اپنی بنائیں۔",
+  "{n} themes": "{n} تھیمز", "No themes match. Try fewer filters or other words.": "کوئی تھیم نہیں ملی۔ کم فلٹر یا دوسرے الفاظ آزمائیں۔",
+  "Tap the heart on any theme to keep it here.": "کسی بھی تھیم پر دل دبائیں تاکہ وہ یہاں محفوظ رہے۔",
+  "Used lately": "حال ہی میں استعمال", "Save theme": "تھیم محفوظ کریں", "Remove from saved": "محفوظ سے ہٹائیں",
+  "Removed from saved themes": "محفوظ تھیمز سے ہٹا دی گئی", "Saved. Find it under Saved.": "محفوظ ہو گئی۔ \"محفوظ\" میں دیکھیں۔",
+  "Colours taken from your picture.": "رنگ آپ کی تصویر سے لیے گئے۔", "My theme": "میری تھیم", "Custom theme": "اپنی تھیم",
+  "Browse all themes…": "تمام تھیمز دیکھیں…", "Theme set: {n}": "تھیم لگ گئی: {n}",
+  "Side bar": "سائیڈ پٹی", "Top band": "اوپر پٹی", "Corner": "کونا", "Minimal": "سادہ", "Frame": "فریم", "Underline": "نیچے لکیر",
+  "Soft shapes": "نرم شکلیں", "Dots": "نقطے", "Edge panel": "کنارے کی پٹی", "Stripes": "دھاریاں",
+  "blue": "نیلا", "teal": "فیروزی", "green": "سبز", "yellow": "پیلا", "orange": "نارنجی", "red": "سرخ", "pink": "گلابی",
+  "purple": "جامنی", "brown": "بھورا", "neutral": "سادہ رنگ",
+  "Short video clips": "مختصر ویڈیو کلپس", "Free stock clips on a few picture slides. They play in PowerPoint.": "چند تصویری سلائیڈز پر مفت ویڈیو کلپس۔ یہ پاور پوائنٹ میں چلتے ہیں۔",
+  "Free-to-use photos from Openverse, Wikimedia Commons and more, credited for you": "Openverse، Wikimedia Commons وغیرہ سے مفت تصاویر، حوالے کے ساتھ",
+  "Video clip": "ویڈیو کلپ", "Free stock clips from Pexels and Pixabay. The clip plays when you click it in PowerPoint.": "Pexels اور Pixabay سے مفت کلپس۔ پاور پوائنٹ میں کلک کرنے پر چلتا ہے۔",
+  "Finding a free-to-use video clip…": "مفت ویڈیو کلپ ڈھونڈ رہے ہیں…", "Removing the video clip…": "ویڈیو کلپ ہٹا رہے ہیں…",
+  "Video clip by {c}, {l}.": "ویڈیو کلپ: {c}، {l}۔", "Search, e.g. city traffic": "تلاش کریں، مثلاً شہر کی ٹریفک",
+  "Credited in the deck.": "پریزنٹیشن میں حوالہ دیا گیا ہے۔",
   // app bar and navigation
   "Create": "بنائیں", "My decks": "میری پریزنٹیشنز", "Pricing": "قیمتیں", "Account": "اکاؤنٹ", "Log in": "لاگ اِن", "Log out": "لاگ آؤٹ",
   "Your plan and usage": "آپ کا پلان اور استعمال", "Switch light or dark mode": "روشن یا گہرا انداز", "Free": "مفت", "Pro": "پرو", "Max": "میکس",

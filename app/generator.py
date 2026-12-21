@@ -111,8 +111,30 @@ def add_images(deck: Deck, source: img_mod.ImageSource, deck_dir: Path, progress
     return count
 
 
+def add_videos(deck: Deck, source, deck_dir: Path, limit: int = 2, progress: Progress = _noop) -> int:
+    """Short clips on the strongest picture slides: full-picture slides first, then picture-and-text ones."""
+    from . import videos as vid_mod
+    if limit <= 0 or getattr(source, "name", "none") == "none":
+        return 0
+    order = [s for s in deck.slides if s.layout == "image_full"] + \
+            [s for s in deck.slides if s.layout == "bullets_image"]
+    used: set[str] = set()
+    count = 0
+    for s in order:
+        if count >= limit:
+            break
+        aspect = 13.333 / 7.5 if s.layout == "image_full" else 0.42 * 13.333 / 7.5
+        ref = vid_mod.fetch_video(s.image_query or s.title, source, deck_dir, aspect, used)
+        if ref:
+            s.video = ref
+            count += 1
+        progress("Finding video clips", 0.85 + 0.05 * (count / max(1, limit)))
+    return count
+
+
 def build_deck(req: GenerateRequest, provider: Provider, image_source: img_mod.ImageSource, deck_dir: Path,
-               progress: Progress = _noop, deck_id: str | None = None) -> tuple[Deck, Usage]:
+               progress: Progress = _noop, deck_id: str | None = None, video_source=None,
+               max_videos: int = 0) -> tuple[Deck, Usage]:
     usage = Usage()
     outline = req.outline
     if outline is None:
@@ -129,6 +151,9 @@ def build_deck(req: GenerateRequest, provider: Provider, image_source: img_mod.I
     if req.images:
         progress("Finding images", 0.7)
         add_images(deck, image_source, deck_dir, progress)
+    if req.videos and video_source is not None and max_videos > 0:
+        progress("Finding video clips", 0.85)
+        add_videos(deck, video_source, deck_dir, max_videos, progress)
     return deck, usage
 
 
@@ -155,7 +180,7 @@ def guard_facts(deck: Deck, req: GenerateRequest) -> Deck:
 
 def rewrite_slide(deck: Deck, index: int, instruction: str, provider: Provider) -> tuple[Slide, Usage]:
     s = deck.slides[index]
-    sd = s.model_dump(exclude={"image"})
+    sd = s.model_dump(exclude={"image", "video"})
     prompt = prompts.rewrite_prompt(sd, instruction, deck.language)
     data, usage = provider.json(prompts.SYSTEM, prompt, max_tokens=1500, task="rewrite",
                                 context={"slide": sd, "instruction": instruction, "language": deck.language})

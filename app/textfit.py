@@ -16,10 +16,19 @@ from PIL import ImageFont
 
 ASSET_FONTS = Path(__file__).parent / "assets" / "fonts"
 METRIC_TWIN = {"calibri": "Carlito", "cambria": "Caladea", "arial": "Liberation Sans",
-               "times new roman": "Liberation Serif", "georgia": "DejaVu Serif", "segoe ui": "DejaVu Sans"}
+               "times new roman": "Liberation Serif", "georgia": "DejaVu Serif", "segoe ui": "DejaVu Sans",
+               # no free metric twins for these: use a font at least as wide, so text never overflows
+               "verdana": "DejaVu Sans", "trebuchet ms": "DejaVu Sans", "century gothic": "DejaVu Sans",
+               "candara": "Carlito", "corbel": "Carlito", "constantia": "Caladea", "rockwell": "DejaVu Serif",
+               "franklin gothic medium": "Liberation Sans", "aptos": "Inter", "aptos display": "Inter"}
 WINDOWS_FONTS = {"calibri": ("calibri.ttf", "calibrib.ttf"), "cambria": ("cambria.ttc", "cambriab.ttf"),
                  "arial": ("arial.ttf", "arialbd.ttf"), "times new roman": ("times.ttf", "timesbd.ttf"),
-                 "georgia": ("georgia.ttf", "georgiab.ttf"), "segoe ui": ("segoeui.ttf", "segoeuib.ttf")}
+                 "georgia": ("georgia.ttf", "georgiab.ttf"), "segoe ui": ("segoeui.ttf", "segoeuib.ttf"),
+                 "verdana": ("verdana.ttf", "verdanab.ttf"), "trebuchet ms": ("trebuc.ttf", "trebucbd.ttf"),
+                 "century gothic": ("GOTHIC.TTF", "GOTHICB.TTF"), "constantia": ("constan.ttf", "constanb.ttf"),
+                 "corbel": ("corbel.ttf", "corbelb.ttf"), "candara": ("Candara.ttf", "Candarab.ttf"),
+                 "franklin gothic medium": ("framd.ttf", "framd.ttf"), "rockwell": ("ROCK.TTF", "ROCKB.TTF"),
+                 "aptos": ("aptos.ttf", "aptos-bold.ttf"), "aptos display": ("aptos-display.ttf", "aptos-display-bold.ttf")}
 URDU_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 
@@ -45,9 +54,9 @@ def font_file(family: str, bold: bool = False, urdu: bool = False) -> str | None
     win = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
     if win.is_dir():      # Windows has the real Office fonts
         names = WINDOWS_FONTS.get(family.lower(), ("calibri.ttf", "calibrib.ttf"))
-        p = win / names[1 if bold else 0]
-        if p.exists():
-            return str(p)
+        for p in (win / names[1 if bold else 0], win / names[0], win / ("calibrib.ttf" if bold else "calibri.ttf")):
+            if p.exists():
+                return str(p)
     for cand in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",):
         if Path(cand).exists():
             return cand
