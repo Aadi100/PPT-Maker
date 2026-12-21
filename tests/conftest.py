@@ -37,7 +37,7 @@ class FakeImages(img_mod.ImageSource):
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     for k in list(os.environ):
-        if k.startswith(("RS_", "RADIXYN_", "GEMINI_", "OPENAI_", "PEXELS_")) and k != "RS_NO_AUTOAPP":
+        if k.startswith(("RS_", "RADIXYN_", "DEEPSEEK_", "PEXELS_")) and k != "RS_NO_AUTOAPP":
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("RS_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("RS_AI_PROVIDER", "mock")

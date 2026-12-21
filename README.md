@@ -21,8 +21,8 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
 - **Licensed pictures only.** Photos come from Openverse filtered to CC0, public domain and CC BY (or Pexels
   with a free key). CC BY photos get a caption, a credit in the notes and an "Image credits" slide. Icons are
   Lucide (ISC license, bundled).
-- **Cheap to run.** About 3 AI calls per deck. With Gemini 2.5 Flash-Lite that is roughly $0.001 to $0.003
-  per deck. Long documents are shrunk on the server first (key sentences, numbers kept).
+- **Cheap to run.** About 3 AI calls per deck. With DeepSeek's deepseek-flash that is roughly $0.005 per deck
+  ($0.01 in DeepSeek's busy hours). Long documents are shrunk on the server first (key sentences, numbers kept).
 
 ## Web app
 - Design system: Inter type, a 4 px spacing grid, shared tokens for colour, radius and shadow, light and dark
@@ -61,7 +61,7 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
 | Web app (create, outline editor, slide editor, my decks, pricing) | `web/` |
 | API server (FastAPI) | `app/main.py` |
 | Outline then slides pipeline | `app/generator.py`, `app/prompts.py` |
-| AI providers: Gemini, any OpenAI-compatible API, offline mock | `app/llm.py`, `app/mockwriter.py` |
+| AI providers: DeepSeek, offline mock | `app/llm.py`, `app/mockwriter.py` |
 | Layout clean-up (counts, splitting long slides, variety) | `app/designer.py` |
 | PowerPoint renderer, 16 layouts, 9 themes | `app/render_pptx.py`, `app/themes.py` |
 | Text fitting | `app/textfit.py` |

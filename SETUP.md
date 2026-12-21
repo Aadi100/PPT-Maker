@@ -41,9 +41,10 @@ sudo mkdir -p /srv/radixyn && sudo chown radixyn:radixyn /srv/radixyn   # shared
 If the tools run as different system users, give them one shared group with write access to `/srv/radixyn`.
 
 **AI key.** Leave `RS_AI_PROVIDER=mock` to try the app with no key (the text is a rough demo).
-For real decks, get a Gemini API key in Google AI Studio and set `RS_AI_PROVIDER=gemini` and `GEMINI_API_KEY`.
-Google's free tier may use what is sent for training; turn on billing for the key if your users upload
-private documents. Any OpenAI-compatible service also works (`RS_AI_PROVIDER=openai`).
+For real decks, create an API key at platform.deepseek.com (it needs a small prepaid balance), then set
+`RS_AI_PROVIDER=deepseek` and `DEEPSEEK_API_KEY`. `deepseek-flash` is the default model; `deepseek-v4-pro`
+writes better and costs about 3 times more. DeepSeek charges double on weekdays 01:00-04:00 and 06:00-10:00 UTC
+(6-9 AM and 11 AM-3 PM in Pakistan).
 
 ## 4. Start it
 ```bash
@@ -105,7 +106,7 @@ Open the site, make a deck from a topic, change one slide, download the PowerPoi
 .pptx in PowerPoint or Google Slides. Then make an Urdu deck and check the text runs right to left.
 
 ## 9. Check the AI's slides with your key (optional, under $0.10)
-Once `RS_AI_PROVIDER=gemini` and `GEMINI_API_KEY` are in `.env`, run this once from the app folder:
+Once `RS_AI_PROVIDER=deepseek` and `DEEPSEEK_API_KEY` are in `.env`, run this once from the app folder:
 
 ```
 cd /opt/radixyn-slides
@@ -113,8 +114,8 @@ sudo -u radixyn .venv/bin/python scripts/ai_quality_check.py
 ```
 
 It makes up to 20 small test decks (English, Urdu, Roman Urdu, from topics, a document and templates, no photos)
-and stops once the AI cost passes $0.10. With gemini-flash-latest (about $0.03 a deck) that is 3 or 4 decks,
-which cover English, Urdu and a document; add `--max-cost 0.60` to make all 20. It stops at once if the key or model name is wrong. It prints where the report is, usually
+and stops once the AI cost passes $0.10. With deepseek-flash a deck costs about $0.005 ($0.01 in busy hours),
+so all 20 usually fit; the first 8 already cover every language, a document and templates. It stops at once if the key or model name is wrong. It prints where the report is, usually
 the `reports/ai-quality-<date>/` folder inside the data folder. Open `report.md` to read it, and send back `report.json` so the prompts can be
 tuned. The report holds no keys. The test decks are in the same folder as `.pptx` files.
 
@@ -131,7 +132,7 @@ copy .env.example .env
 notepad .env
 ```
 
-In Notepad, put your key after `GEMINI_API_KEY=` and change the `RS_DATA_DIR=` line to `RS_DATA_DIR=data`, then
+In Notepad, put your DeepSeek key after `DEEPSEEK_API_KEY=` and change the `RS_DATA_DIR=` line to `RS_DATA_DIR=data`, then
 save. Run the check:
 
 ```

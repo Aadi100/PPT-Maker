@@ -1,9 +1,8 @@
-"""Pluggable AI text providers. Each one takes a system prompt and a user prompt and returns JSON.
+"""AI text providers. Each one takes a system prompt and a user prompt and returns JSON.
 
-- gemini: Google's Gemini API (default model gemini-flash-latest: always Google's newest Flash)
-- openai: any OpenAI-compatible chat API (OpenAI, OpenRouter, Groq, DeepSeek, a local Ollama or llama.cpp)
-- mock:   no network, no key; builds a sensible deck from the topic or the document itself. Used by tests,
-          and good enough to demo the app before you add a key.
+- deepseek: DeepSeek's API (default model deepseek-flash, thinking off). Set DEEPSEEK_API_KEY.
+- mock:     no network, no key; builds a sensible deck from the topic or the document itself. Used by tests,
+            and good enough to demo the app before you add a key.
 """
 from __future__ import annotations
 
@@ -18,21 +17,19 @@ import httpx
 
 from .config import Settings
 
-# USD per 1M tokens (input, output). Override with RS_PRICE_IN / RS_PRICE_OUT.
+# DeepSeek prices in USD per 1M tokens: (input cache hit, input cache miss, output), off-peak.
+# Peak hours (Mon-Fri 01:00-04:00 and 06:00-10:00 UTC) cost double. Source: api-docs.deepseek.com, Dec 2026.
+# Override with RS_PRICE_IN / RS_PRICE_OUT (flat, per 1M tokens).
 PRICES = {
-    "gemini-flash-latest": (0.75, 3.75),        # alias; priced as gemini-3.8-flash (Dec 2026)
-    "gemini-flash-lite-latest": (0.30, 2.50),   # alias; priced as gemini-3.5-flash-lite
-    "gemini-3.8-flash": (0.75, 3.75),
-    "gemini-3.5-flash-lite": (0.30, 2.50),
-    "gemini-3.6-flash": (0.50, 3.00),
-    "gemini-2.5-flash-lite": (0.10, 0.40),
-    "gemini-2.5-flash": (0.30, 2.50),
-    "gpt-4o-mini": (0.15, 0.60),
-    "gpt-4.1-nano": (0.10, 0.40),
+    "deepseek-flash": (0.003, 0.15, 0.60),
+    "deepseek-v4-pro": (0.022, 0.66, 1.98),
 }
+PEAK_HOURS_UTC = set(range(1, 4)) | set(range(6, 10))
 
 
-DEFAULT_GEMINI = "gemini-flash-latest"
+def is_peak(t: float | None = None) -> bool:
+    tm = time.gmtime(t if t is not None else time.time())
+    return tm.tm_wday < 5 and tm.tm_hour in PEAK_HOURS_UTC
 
 
 @dataclass
@@ -85,21 +82,17 @@ class Provider:
     def __init__(self, settings: Settings):
         self.settings = settings
 
-    def _price(self) -> tuple[float, float]:
-        pin = os.environ.get("RS_PRICE_IN")
-        pout = os.environ.get("RS_PRICE_OUT")
+    def _usage(self, tin: int, tout: int, cached: int = 0) -> Usage:
+        pin, pout = os.environ.get("RS_PRICE_IN"), os.environ.get("RS_PRICE_OUT")
         if pin and pout:
-            return float(pin), float(pout)
-        # the version Google actually served comes first ("gemini-3.8-flash-001" -> "gemini-3.8-flash")
-        for name in (getattr(self, "served", ""), self.model):
-            best = max((k for k in PRICES if name and name.startswith(k)), key=len, default=None)
-            if best:
-                return PRICES[best]
-        return (0.0, 0.0)
-
-    def _usage(self, tin: int, tout: int) -> Usage:
-        pin, pout = self._price()
-        return Usage(tin, tout, 1, (tin * pin + tout * pout) / 1_000_000)
+            cost = (tin * float(pin) + tout * float(pout)) / 1_000_000
+        else:
+            hit, miss, out = PRICES.get(self.model, PRICES["deepseek-flash"])
+            cached = min(cached, tin)
+            cost = (cached * hit + (tin - cached) * miss + tout * out) / 1_000_000
+            if is_peak():
+                cost *= 2
+        return Usage(tin, tout, 1, cost)
 
     def complete(self, system: str, prompt: str, *, max_tokens: int = 4096,
                  task: str = "", context: dict | None = None) -> tuple[str, Usage]:
@@ -120,88 +113,52 @@ class Provider:
         raise LLMError(f"could not get JSON from {self.name}: {last_err}")
 
 
-class GeminiProvider(Provider):
-    name = "gemini"
+class DeepSeekProvider(Provider):
+    """DeepSeek's OpenAI-format chat API. Thinking is off by default: slides need structure, not long
+    reasoning, and thinking tokens are billed as output. Turn it on with RS_DEEPSEEK_THINKING=on."""
+    name = "deepseek"
 
     def __init__(self, settings: Settings):
         super().__init__(settings)
-        if not settings.gemini_api_key:
-            raise LLMError("GEMINI_API_KEY is not set")
-        self.model = settings.gemini_model
-        # "-latest" aliases follow Google's newest Flash, which is a Gemini 3 model or later
-        self.gen3 = bool(re.match(r"gemini-([3-9]|\d{2,})", self.model)) or self.model.endswith("-latest")
-        self.served = ""          # the model version Google actually answered with
-        self.thinking = os.environ.get("RS_GEMINI_THINKING", "minimal").strip().lower()
-        if self.thinking in ("", "off", "none", "default"):
-            self.thinking = ""
+        if not settings.deepseek_api_key:
+            raise LLMError("DEEPSEEK_API_KEY is not set")
+        self.model = settings.deepseek_model
+        self.thinking = os.environ.get("RS_DEEPSEEK_THINKING", "off").strip().lower() in ("on", "true", "1", "enabled")
 
     def complete(self, system, prompt, *, max_tokens=4096, task="", context=None):
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-        gen: dict = {"responseMimeType": "application/json", "maxOutputTokens": max_tokens}
-        if self.gen3:
-            # Gemini 3 models: keep the default temperature (Google advises 1.0) and keep thinking short,
-            # since thinking tokens are billed as output and slides need structure, not long reasoning.
-            gen["maxOutputTokens"] = max_tokens + 2048
-            if self.thinking:
-                gen["thinkingConfig"] = {"thinkingLevel": self.thinking}
-        else:
-            gen["temperature"] = 0.6
-        body = {
-            "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": gen,
-        }
-        headers = {"x-goog-api-key": self.settings.gemini_api_key}
-        try:
-            r = _post(url, body, headers, self.settings.ai_timeout_s)
-        except LLMError as e:
-            if e.status == 400 and "thinkingConfig" in gen and "thinking" in str(e).lower():
-                gen.pop("thinkingConfig")          # this model doesn't take that thinking level
-                self.thinking = ""
-                r = _post(url, body, headers, self.settings.ai_timeout_s)
-            elif e.status == 404:
-                raise LLMError(f"The Gemini model '{self.model}' isn't available (HTTP 404). Set RS_GEMINI_MODEL in "
-                               f".env to a current model, for example {DEFAULT_GEMINI}.", 404) from None
-            else:
-                raise
-        data = r.json()
-        try:
-            parts = data["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-        except (KeyError, IndexError):
-            raise LLMError(f"gemini returned no text: {str(data)[:300]}")
-        self.served = data.get("modelVersion") or self.served
-        um = data.get("usageMetadata", {})
-        out_tokens = um.get("candidatesTokenCount", 0) + um.get("thoughtsTokenCount", 0)
-        return text, self._usage(um.get("promptTokenCount", 0), out_tokens)
-
-
-class OpenAICompatProvider(Provider):
-    name = "openai"
-
-    def __init__(self, settings: Settings):
-        super().__init__(settings)
-        self.model = settings.openai_model
-        # local servers (Ollama, llama.cpp) don't need a key
-        self.key = settings.openai_api_key or "none"
-
-    def complete(self, system, prompt, *, max_tokens=4096, task="", context=None):
-        url = f"{self.settings.openai_base_url}/chat/completions"
+        url = f"{self.settings.deepseek_base_url}/chat/completions"
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-            "temperature": 0.6,
-            "max_tokens": max_tokens,
+            "max_tokens": max_tokens + (4096 if self.thinking else 0),
             "response_format": {"type": "json_object"},
+            "thinking": {"type": "enabled" if self.thinking else "disabled"},
         }
-        r = _post(url, body, {"Authorization": f"Bearer {self.key}"}, self.settings.ai_timeout_s)
+        if not self.thinking:
+            body["temperature"] = 0.7
+        try:
+            r = _post(url, body, {"Authorization": f"Bearer {self.settings.deepseek_api_key}"},
+                      self.settings.ai_timeout_s)
+        except LLMError as e:
+            if e.status == 401:
+                raise LLMError("DeepSeek refused the key (HTTP 401). Check DEEPSEEK_API_KEY in .env.", 401) from None
+            if e.status == 402:
+                raise LLMError("DeepSeek says the account has no balance (HTTP 402). Top it up on "
+                               "platform.deepseek.com.", 402) from None
+            if e.status in (400, 404) and "model" in str(e).lower():
+                raise LLMError(f"DeepSeek doesn't know the model '{self.model}'. Set RS_DEEPSEEK_MODEL in .env "
+                               "to deepseek-flash.", e.status) from None
+            raise
         data = r.json()
         try:
-            text = data["choices"][0]["message"]["content"]
+            text = data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError):
-            raise LLMError(f"provider returned no text: {str(data)[:300]}")
+            raise LLMError(f"DeepSeek returned no text: {str(data)[:300]}")
+        if not text.strip():
+            raise LLMError("DeepSeek returned an empty answer")
         u = data.get("usage", {})
-        return text, self._usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0))
+        return text, self._usage(u.get("prompt_tokens", 0), u.get("completion_tokens", 0),
+                                 u.get("prompt_cache_hit_tokens", 0))
 
 
 def _post(url: str, body: dict, headers: dict, timeout: int) -> httpx.Response:
@@ -248,9 +205,6 @@ class MockProvider(Provider):
 
 
 def get_provider(settings: Settings) -> Provider:
-    name = settings.ai_provider
-    if name == "gemini":
-        return GeminiProvider(settings)
-    if name in ("openai", "openai_compat", "openrouter", "groq", "ollama"):
-        return OpenAICompatProvider(settings)
+    if settings.ai_provider == "deepseek":
+        return DeepSeekProvider(settings)
     return MockProvider(settings)

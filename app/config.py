@@ -79,13 +79,11 @@ class Settings:
     data_dir: Path
     secret_key: str
     base_url: str
-    # AI text provider: mock | gemini | openai (any OpenAI-compatible endpoint)
+    # AI text provider: mock | deepseek
     ai_provider: str
-    gemini_api_key: str
-    gemini_model: str
-    openai_api_key: str
-    openai_base_url: str
-    openai_model: str
+    deepseek_api_key: str
+    deepseek_model: str
+    deepseek_base_url: str
     ai_timeout_s: int
     # images: openverse | pexels | none
     image_source: str
@@ -142,11 +140,9 @@ def load_settings(env_file: Path | None = None) -> Settings:
         secret_key=secret,
         base_url=os.environ.get("RS_BASE_URL", "http://localhost:8080").rstrip("/"),
         ai_provider=os.environ.get("RS_AI_PROVIDER", "mock").lower(),
-        gemini_api_key=os.environ.get("GEMINI_API_KEY", ""),
-        gemini_model=os.environ.get("RS_GEMINI_MODEL", "gemini-flash-latest"),
-        openai_api_key=os.environ.get("OPENAI_API_KEY", ""),
-        openai_base_url=os.environ.get("RS_OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
-        openai_model=os.environ.get("RS_OPENAI_MODEL", "gpt-4o-mini"),
+        deepseek_api_key=os.environ.get("DEEPSEEK_API_KEY", ""),
+        deepseek_model=os.environ.get("RS_DEEPSEEK_MODEL", "deepseek-flash"),
+        deepseek_base_url=os.environ.get("RS_DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/"),
         ai_timeout_s=_int("RS_AI_TIMEOUT_S", 60),
         image_source=os.environ.get("RS_IMAGE_SOURCE", "openverse").lower(),
         pexels_api_key=os.environ.get("PEXELS_API_KEY", ""),

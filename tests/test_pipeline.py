@@ -7,7 +7,7 @@ from app import llm
 from app.designer import coerce_slide, normalize
 from app.generator import build_deck, make_outline, rewrite_slide
 from app.images import ImageSource, fetch_for, fit_image
-from app.llm import GeminiProvider, MockProvider, OpenAICompatProvider, parse_json_loose
+from app.llm import DeepSeekProvider, MockProvider, parse_json_loose
 from app.models import Deck, GenerateRequest, Slide
 from app.sources import condense, extract
 from tests.conftest import jpeg_bytes
@@ -29,68 +29,59 @@ class FakeResp:
         return self._d
 
 
-def test_gemini_request_shape_and_cost(settings, monkeypatch):
-    settings.ai_provider, settings.gemini_api_key = "gemini", "k"
+def test_deepseek_request_shape_and_cost(settings, monkeypatch):
+    settings.ai_provider, settings.deepseek_api_key = "deepseek", "k"
     seen = {}
 
     def fake_post(url, json=None, headers=None, timeout=None):
         seen.update(url=url, body=json, headers=headers)
-        return FakeResp({"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}],
-                         "modelVersion": "gemini-3.8-flash-001",
-                         "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 2000}})
+        return FakeResp({"choices": [{"message": {"content": '{"ok": true}'}}],
+                         "usage": {"prompt_tokens": 1000, "completion_tokens": 2000, "prompt_cache_hit_tokens": 400}})
     monkeypatch.setattr(httpx, "post", fake_post)
-    data, usage = GeminiProvider(settings).json("sys", "hello")
+    monkeypatch.setattr(llm, "is_peak", lambda t=None: False)
+    data, usage = DeepSeekProvider(settings).json("sys", "hello")
     assert data == {"ok": True}
-    assert "gemini-flash-latest:generateContent" in seen["url"]
-    assert seen["headers"]["x-goog-api-key"] == "k"
-    gc = seen["body"]["generationConfig"]
-    assert gc["responseMimeType"] == "application/json" and "temperature" not in gc
-    assert gc["thinkingConfig"] == {"thinkingLevel": "minimal"}
-    assert usage.cost_usd == pytest.approx((1000 * 0.75 + 2000 * 3.75) / 1e6)
-    settings.gemini_model = "gemini-3.5-flash-lite"
-    _, usage = GeminiProvider(settings).json("sys", "hello")       # priced by the version Google served
-    assert usage.cost_usd == pytest.approx((1000 * 0.75 + 2000 * 3.75) / 1e6)
+    assert seen["url"] == "https://api.deepseek.com/chat/completions"
+    assert seen["headers"]["Authorization"] == "Bearer k"
+    b = seen["body"]
+    assert b["model"] == "deepseek-flash" and b["response_format"] == {"type": "json_object"}
+    assert b["thinking"] == {"type": "disabled"}
+    assert usage.cost_usd == pytest.approx((400 * 0.003 + 600 * 0.15 + 2000 * 0.60) / 1e6)
+    monkeypatch.setattr(llm, "is_peak", lambda t=None: True)
+    _, usage = DeepSeekProvider(settings).json("sys", "hello")
+    assert usage.cost_usd == pytest.approx(2 * (400 * 0.003 + 600 * 0.15 + 2000 * 0.60) / 1e6)
 
 
-def test_gemini_old_model_and_thinking_fallbacks(settings, monkeypatch):
-    settings.ai_provider, settings.gemini_api_key = "gemini", "k"
-    calls = []
-
-    def fake_post(url, json=None, headers=None, timeout=None):
-        calls.append(json["generationConfig"].copy())
-        if "thinkingConfig" in json["generationConfig"]:
-            return FakeResp({"error": {"message": "thinking level is not supported"}}, status=400)
-        return FakeResp({"candidates": [{"content": {"parts": [{"text": "thinking...", "thought": True},
-                                                                {"text": '{"ok": 1}'}]}}],
-                         "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 10, "thoughtsTokenCount": 5}})
-    monkeypatch.setattr(httpx, "post", fake_post)
-    data, usage = GeminiProvider(settings).json("sys", "hi")
-    assert data == {"ok": 1} and len(calls) == 2 and usage.output_tokens == 15
-    settings.gemini_model = "gemini-2.5-flash-lite"
-    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeResp({"error": {"message": "no longer available"}}, status=404))
-    with pytest.raises(llm.LLMError) as e:
-        GeminiProvider(settings).json("sys", "hi")
-    assert e.value.status == 404 and "RS_GEMINI_MODEL" in str(e.value)
+def test_deepseek_peak_hours():
+    import calendar
+    t = lambda *a: calendar.timegm(a)          # noqa: E731
+    assert llm.is_peak(t(2026, 12, 21, 7, 0, 0))       # Monday 07:00 UTC
+    assert not llm.is_peak(t(2026, 12, 21, 12, 0, 0))  # Monday noon UTC
+    assert not llm.is_peak(t(2026, 12, 20, 7, 0, 0))   # Sunday
 
 
-def test_openai_compatible_retries_on_bad_json(settings, monkeypatch):
-    settings.ai_provider = "openai"
+def test_deepseek_retries_on_bad_json(settings, monkeypatch):
+    settings.deepseek_api_key = "k"
     answers = iter(["not json", '{"slides": []}'])
 
     def fake_post(url, json=None, headers=None, timeout=None):
-        assert url.endswith("/chat/completions") and json["response_format"] == {"type": "json_object"}
         return FakeResp({"choices": [{"message": {"content": next(answers)}}],
                          "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
     monkeypatch.setattr(httpx, "post", fake_post)
-    data, usage = OpenAICompatProvider(settings).json("s", "p")
+    data, usage = DeepSeekProvider(settings).json("s", "p")
     assert data == {"slides": []} and usage.calls == 2
 
 
-def test_provider_errors_are_clean(settings, monkeypatch):
-    settings.gemini_api_key = "k"
-    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeResp({"error": "bad"}, 400))
+def test_deepseek_errors_are_clear(settings, monkeypatch):
+    settings.deepseek_api_key = "k"
+    for status, words in ((401, "DEEPSEEK_API_KEY"), (402, "balance")):
+        monkeypatch.setattr(httpx, "post", lambda *a, s=status, **k: FakeResp({"error": "x"}, s))
+        with pytest.raises(llm.LLMError) as e:
+            DeepSeekProvider(settings).json("s", "p")
+        assert e.value.status == status and words in str(e.value)
+    settings.deepseek_api_key = ""
     with pytest.raises(llm.LLMError):
-        GeminiProvider(settings).json("s", "p")
+        DeepSeekProvider(settings)
 
 
 # ---------- designer ----------

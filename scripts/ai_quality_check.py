@@ -1,6 +1,6 @@
 """AI quality check: makes a set of test decks with your real AI key and writes a short report.
 
-Run it on your server, from the app folder. It reads the same .env as the app (RS_AI_PROVIDER, GEMINI_API_KEY):
+Run it on your server, from the app folder. It reads the same .env as the app (RS_AI_PROVIDER, DEEPSEEK_API_KEY):
 
     cd /opt/radixyn-slides
     sudo -u radixyn .venv/bin/python scripts/ai_quality_check.py
@@ -133,7 +133,7 @@ def run_case(name: str, fields: dict, provider, settings, out: Path) -> dict:
 
 
 def model_name(settings) -> str:
-    return {"gemini": settings.gemini_model, "openai": settings.openai_model}.get(settings.ai_provider, "offline mock")
+    return settings.deepseek_model if settings.ai_provider == "deepseek" else "offline mock"
 
 
 def summary_md(rows: list[dict], settings, total: float, stopped: str) -> str:
@@ -175,10 +175,14 @@ def main() -> int:
     a = ap.parse_args()
     settings = load_settings()
     if settings.ai_provider == "mock" and not a.allow_mock:
-        print("RS_AI_PROVIDER is 'mock'. Set RS_AI_PROVIDER=gemini and GEMINI_API_KEY in .env so the real AI is used.")
+        print("RS_AI_PROVIDER is 'mock'. Set RS_AI_PROVIDER=deepseek and DEEPSEEK_API_KEY in .env so the real AI is used.")
         return 2
-    provider = get_provider(settings)
-    secrets = [x for x in (settings.gemini_api_key, settings.openai_api_key) if x]
+    try:
+        provider = get_provider(settings)
+    except Exception as e:  # noqa: BLE001
+        print(f"Can't start the AI: {e}")
+        return 2
+    secrets = [x for x in (settings.deepseek_api_key,) if x]
     cases = [c for c in CASES if not a.only or c[0] in a.only.split(",")][: a.cases]
     out = Path(a.out or settings.data_dir / "reports" / f"ai-quality-{dt.datetime.now():%Y%m%d-%H%M}")
     out.mkdir(parents=True, exist_ok=True)
@@ -196,7 +200,7 @@ def main() -> int:
             print(f"score {row['quality_score']}, {row['seconds']} s, ${row['cost_usd']:.4f}")
         except Exception as e:  # noqa: BLE001 - one failed deck must not stop the check
             msg = f"{type(e).__name__}: {e}"
-            if getattr(e, "status", 0) in (400, 401, 403, 404):
+            if getattr(e, "status", 0) in (400, 401, 402, 403, 404) or "is not set" in str(e):
                 for sec in secrets:
                     msg = msg.replace(sec, "[key]")
                 print("failed.\n\nStopping: this is a settings problem, not a slide problem, so every deck would fail.")
