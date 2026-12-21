@@ -22,6 +22,7 @@ from . import brandlogo
 from . import icons as icon_mod
 from .models import Deck, Slide
 from .textfit import fit, has_urdu
+from . import art as art_mod
 from .themegen import contrast
 from .themes import Theme, get_theme
 
@@ -312,6 +313,9 @@ class Renderer:
     def decorate(self, s, sl: Slide):
         t = self.t
         st = t.style
+        if t.art:
+            self.art_echo(s)
+            return self.footer(s)
         if t.motif == "meta":
             self.meta_line(s, 0.2, self.deck.title, f"{self.n:02d}", mix(t.muted, t.bg, 0.15))
         elif t.motif == "rules":
@@ -534,6 +538,8 @@ class Renderer:
 
     def signature_cover(self, sl: Slide, closing=False):
         t = self.t
+        if t.art:
+            return self.art_cover(sl, closing)
         img = None if closing else self._cover_img(sl)
         title = sl.title or self.deck.title
         sub = sl.subtitle or (self.deck.subtitle if not closing else "")
@@ -627,8 +633,298 @@ class Renderer:
             self.text(s, MARGIN, H - 0.42, 6, 0.3, WATERMARK, size=8, color=t.muted)
         return s
 
+    # ---------- showcase themes: artwork ----------
+    def _ac(self, i):
+        c = self.t.art_colors or (self.t.primary, self.t.accent, self.t.accent2)
+        return c[i % len(c)]
+
+    def pill(self, s, x, y, w, h, text, fill, fg=None, align=PP_ALIGN.CENTER, mirror=True):
+        sh = self.rect(s, x, y, w, h, fill, MSO_SHAPE.ROUNDED_RECTANGLE, mirror=mirror)
+        sh.adjustments[0] = 0.5
+        self.text(s, x + 0.1, y, w - 0.2, h, text, max_pt=13, min_pt=8, bold=True, color=fg or readable_on(fill),
+                  align=align, anchor=MSO_ANCHOR.MIDDLE, mirror=mirror)
+        return sh
+
+    def sparkle(self, s, x, y, size, color, mirror=True):
+        sh = self.rect(s, x, y, size, size, color, MSO_SHAPE.STAR_4_POINT, mirror=mirror)
+        try:
+            sh.adjustments[0] = 0.1
+        except Exception:
+            pass
+        return sh
+
+    def dots(self, s, x, y, cols, rows, step, r, color, mirror=True):
+        for i in range(cols):
+            for j in range(rows):
+                self.rect(s, x + i * step, y + j * step, r, r, color, MSO_SHAPE.OVAL, mirror=mirror)
+
+    def confetti(self, s, x, y, w, h, n, seed=1, scale=1.0):
+        """Scattered flat shapes in the theme colours: squares, rings, triangles and dots."""
+        import random as _r
+        rnd = _r.Random(seed)
+        kinds = [MSO_SHAPE.RECTANGLE, MSO_SHAPE.OVAL, MSO_SHAPE.ISOSCELES_TRIANGLE, MSO_SHAPE.DIAMOND, "ring"]
+        for i in range(n):
+            k = kinds[i % len(kinds)]
+            sz = rnd.uniform(0.25, 0.7) * scale
+            px, py = x + rnd.uniform(0, max(0.01, w - sz)), y + rnd.uniform(0, max(0.01, h - sz))
+            col = self._ac(rnd.randrange(8))
+            if k == "ring":
+                sh = self.rect(s, px, py, sz, sz, col, MSO_SHAPE.OVAL, line=col)
+                sh.fill.background()
+                sh.line.width = Pt(2.5)
+            else:
+                sh = self.rect(s, px, py, sz, sz, col, k)
+            sh.rotation = rnd.choice((0, 15, 30, 45, -20))
+
+    def shaped(self, s, img, x, y, w, h, shape="rounded"):
+        p = art_mod.shaped_photo(self.cache, img, int(w * 150), int(h * 150), shape)
+        self.picture(s, p, x, y, w, h)
+
+    def art_background(self, s, kind=None, seed=1, cover=False):
+        """Full-slide artwork for covers and section slides."""
+        t = self.t
+        kind = kind or t.art
+        cols = [self._ac(i) for i in range(4)]
+        if kind == "neon":
+            p = art_mod.trails(self.cache, cols, bg=t.bg, seed=seed, clear=0.85 if cover else 0.55)
+        elif kind == "waves":
+            p = art_mod.waves(self.cache, cols[:3], t.bg, seed=seed, low=0.26 if cover else 0.1)
+        elif kind == "mesh":
+            p = art_mod.blobs(self.cache, cols[:3], t.bg, seed=seed, strength=0.95 if cover else 0.6)
+        else:
+            p = art_mod.blobs(self.cache, [mix(t.bg, c, 0.5) for c in cols[:3]], t.bg, seed=seed,
+                              strength=0.35 if not t.dark else 0.25)
+        self.picture(s, p, 0, 0, W, H, mirror=False)
+
+    def _orb(self, s, x, y, d, ring=True, tilt=-14):
+        """The glass sphere with its shadow, an orbit ring across it and two sparkles."""
+        t = self.t
+        p = art_mod.orb(self.cache, self._ac(0), self._ac(1), 700, halo=not ring)
+        k = 1.24     # the picture has room around the sphere for its shadow
+        self.picture(s, p, x - d * 0.12, y - d * 0.12, d * k, d * k)
+        if ring:
+            rp = art_mod.ring(self.cache, mix(self._ac(1), "FFFFFF", 0.3), 1400, 420, tilt)
+            rw = d * 1.55
+            from PIL import Image as _Im
+            iw, ih = _Im.open(rp).size
+            rh = rw * ih / iw
+            self.picture(s, rp, x + d / 2 - rw / 2, y + d / 2 - rh / 2, rw, rh)
+        star = "FFFFFF" if t.dark else self._ac(0)
+        self.sparkle(s, x - d * 0.05, y + d * 0.02, d * 0.13, star)
+        self.sparkle(s, x + d * 0.98, y + d * 0.7, d * 0.08, star)
+
+    def art_cover(self, sl: Slide, closing=False):
+        t = self.t
+        kind = t.art
+        img = None if closing else self._cover_img(sl)
+        title = sl.title or self.deck.title
+        sub = sl.subtitle or (self.deck.subtitle if not closing else "")
+        date = _dt.date.today().strftime("%B %Y")
+        who = self.deck.author or "Radixyn"
+        tc = t.text if t.dark else t.primary
+        s = self.new_slide()
+        heavy = dict(bold=True, heading=True, font=t.display_font, caps=t.caps, italic=t.italic, spacing=0.9)
+        if kind == "orb":
+            self.art_background(s, seed=2)
+            d = 4.3
+            self._orb(s, 1.0, 1.45, d)
+            ink = mix(t.text, t.bg, 0.75)
+            self.dots(s, W - 2.2, 0.5, 8, 3, 0.2, 0.05, ink)
+            self.dots(s, W - 2.2, H - 1.0, 8, 3, 0.2, 0.05, ink)
+            x = 6.6
+            self.rect(s, x + 0.05, 0.62, 0.45, 0.07, t.accent)
+            self.text(s, x, 0.75, 4, 0.3, who, size=9, bold=True, color=t.muted, caps=True, tracking=1.5)
+            self.text(s, x, 1.55, W - x - MARGIN, 2.7, title, max_pt=54, min_pt=26, color=tc,
+                      anchor=MSO_ANCHOR.BOTTOM, **heavy)
+            self.rect(s, x + 0.05, 4.4, 2.6, 0.12, t.accent)
+            if sub:
+                self.text(s, x, 4.7, W - x - MARGIN, 0.8, sub, max_pt=18, min_pt=11, color=t.muted)
+            self.pill(s, x, 5.65, 2.9, 0.42, date, mix(t.accent, t.bg, 0.82), fg=t.accent if not t.dark else t.text)
+        elif kind == "network":
+            p = art_mod.network(self.cache, self._ac(0), seed=len(title) % 7 + 1)
+            self.picture(s, p, W - 7.6, -0.2, 7.6, 5.7)
+            self.rect(s, MARGIN, 0.55, 0.5, 0.08, t.accent)
+            self.text(s, MARGIN, 0.7, 5, 0.3, who, size=9, bold=True, color=t.muted, caps=True, tracking=1.5)
+            self.text(s, MARGIN, 1.7, 6.4, 2.8, title, max_pt=50, min_pt=26, color=tc, anchor=MSO_ANCHOR.BOTTOM,
+                      **heavy)
+            if sub:
+                self.text(s, MARGIN, 4.65, 6.4, 0.8, sub, max_pt=18, min_pt=11, color=t.muted)
+            chip = t.text if not t.dark else t.accent
+            self.pill(s, MARGIN, 5.75, 2.2, 0.38, who, chip, align=PP_ALIGN.CENTER)
+            self.pill(s, MARGIN + 2.35, 5.75, 2.0, 0.38, date, chip)
+            self.hairline(s, MARGIN, H - 0.55, W - MARGIN, H - 0.55, mix(t.text, t.bg, 0.8))
+        elif kind in ("waves", "neon"):
+            self.art_background(s, seed=3, cover=True)
+            self.text(s, MARGIN, 1.25, W - 2 * MARGIN, 0.35, who, size=11, bold=True, caps=True, tracking=2,
+                      color=t.accent if kind == "neon" else t.muted, align=PP_ALIGN.CENTER, mirror=False)
+            self.text(s, 1.4, 1.75, W - 2.8, 2.6, title, max_pt=60, min_pt=28, color="FFFFFF" if t.dark else tc,
+                      align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, mirror=False, **heavy)
+            if sub:
+                self.text(s, 2.0, 4.4, W - 4.0, 0.6, sub, max_pt=18, min_pt=11, align=PP_ALIGN.CENTER,
+                          color=mix(t.text, t.bg, 0.15), mirror=False)
+            pw = 2.8
+            self.pill(s, (W - pw) / 2, 5.2, pw, 0.44, date, t.accent if kind == "neon" else tc, mirror=False)
+        elif kind == "slant":
+            field = t.field or t.primary
+            fg = readable_on(field)
+            self.rect(s, 0, 0, W, H, field, mirror=False)
+            px = W * 0.47
+            if img:
+                self.picture_fill(s, img, px, 0, W - px, H)
+            else:
+                p = art_mod.blobs(self.cache, [self._ac(1), self._ac(2), mix(self._ac(1), "FFFFFF", 0.4)],
+                                  mix(field, self._ac(1), 0.35), seed=5, strength=0.8)
+                self.picture(s, p, px, 0, W - px, H)
+                self._orb(s, px + 1.6, 1.6, 3.4, ring=False)
+            par = self.rect(s, px - 1.6, 0, 3.0, H, field, MSO_SHAPE.PARALLELOGRAM)
+            par.adjustments[0] = 0.45
+            stripe = self.rect(s, px + 0.55, 0, 0.7, H, t.accent, MSO_SHAPE.PARALLELOGRAM, alpha=0.9)
+            stripe.adjustments[0] = 2.2
+            if self.rtl:
+                par.rotation = stripe.rotation = 180
+            self.text(s, MARGIN, 0.55, 5, 0.3, who, size=9, bold=True, caps=True, tracking=1.5,
+                      color=mix(fg, field, 0.25))
+            self.text(s, MARGIN, 1.6, px - MARGIN - 0.3, 2.9, title, max_pt=52, min_pt=26, color=fg,
+                      anchor=MSO_ANCHOR.BOTTOM, **heavy)
+            self.rect(s, MARGIN, 4.65, 1.1, 0.08, t.accent)
+            if sub:
+                self.text(s, MARGIN, 4.9, px - MARGIN - 0.6, 0.8, sub, max_pt=17, min_pt=11,
+                          color=mix(fg, field, 0.18))
+            self.pill(s, MARGIN, 5.9, 2.6, 0.4, date, t.accent)
+        elif kind == "confetti":
+            self.confetti(s, 0.3, 0.3, 3.6, 2.2, 7, seed=3)
+            self.confetti(s, W - 4.0, H - 2.6, 3.7, 2.3, 7, seed=4)
+            self.confetti(s, W - 2.6, 0.4, 2.2, 1.2, 3, seed=5, scale=0.7)
+            self.text(s, MARGIN, 2.0, W - 2 * MARGIN - 2.5, 2.4, title, max_pt=66, min_pt=30, color=t.primary,
+                      anchor=MSO_ANCHOR.BOTTOM, **heavy)
+            if sub:
+                self.text(s, MARGIN, 4.55, W - 2 * MARGIN - 3.5, 0.9, sub, max_pt=26, min_pt=14, italic=True,
+                          font="Georgia", color=t.text)
+            self.text(s, MARGIN, 5.6, 6, 0.35, f"{who}  ·  {date}", size=11, color=t.muted, caps=True, tracking=1.5)
+        elif kind == "mesh":
+            self.art_background(s, seed=2, cover=True)
+            pw, ph, px, py = 4.6, 5.2, W - MARGIN - 4.6 - 0.6, 1.15
+            if img:
+                self.shaped(s, img, px, py, pw, ph, "rounded")
+            else:
+                self._orb(s, px + 0.5, py + 1.0, 3.6, ring=False)
+            self.text(s, W - MARGIN - 4.5, 0.6, 4.5, 0.4, who, max_pt=18, min_pt=11, font=t.display_font,
+                      color=t.text, align=PP_ALIGN.RIGHT)
+            self.text(s, MARGIN, 2.6, px - MARGIN - 0.3, 3.1, title, max_pt=60, min_pt=30, font=t.display_font,
+                      color=t.text, anchor=MSO_ANCHOR.BOTTOM, spacing=0.9, heading=True)
+            if sub:
+                self.text(s, MARGIN, 5.85, px - MARGIN - 0.3, 0.8, sub, max_pt=18, min_pt=11, color=t.muted)
+        else:   # frame
+            self.art_background(s, seed=4)
+            bw, bh = 8.4, 3.5
+            bx, by = (W - bw) / 2, 1.85
+            self.rect(s, bx + 0.22, by + 0.22, bw, bh, mix(t.accent, t.bg, 0.55), mirror=False)
+            box = self.rect(s, bx, by, bw, bh, t.surface, line=t.primary, mirror=False)
+            box.line.width = Pt(2)
+            self.rect(s, bx - 0.01, by - 0.42, 1.4, 0.42, t.accent, mirror=False)
+            self.text(s, bx, by - 0.42, 1.4, 0.42, str(_dt.date.today().year), size=13, bold=True,
+                      color=readable_on(t.accent), align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, mirror=False)
+            self.text(s, bx + 0.6, by + 0.35, bw - 1.2, 1.9, title, max_pt=48, min_pt=24, color=tc,
+                      align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, mirror=False, **heavy)
+            self.hairline(s, bx + bw / 2 - 1.6, by + 2.4, bx + bw / 2 + 1.6, by + 2.4, mix(t.text, t.bg, 0.7))
+            if sub:
+                self.text(s, bx + 0.8, by + 2.5, bw - 1.6, 0.6, sub, max_pt=16, min_pt=10, color=t.muted,
+                          align=PP_ALIGN.CENTER, mirror=False)
+            self.text(s, bx + bw - 1.3, by + bh - 0.5, 1.1, 0.4, "›››››", size=16, bold=True, color=t.accent,
+                      align=PP_ALIGN.RIGHT, mirror=False)
+            self.text(s, MARGIN, H - 0.9, W - 2 * MARGIN, 0.35, f"{who}  ·  {date}", size=10, color=t.muted,
+                      caps=True, tracking=1.5, align=PP_ALIGN.CENTER, mirror=False)
+        return s
+
+    def art_section(self, sl: Slide):
+        t = self.t
+        kind = t.art
+        n = sum(1 for x in self.deck.slides[:next((i for i, x in enumerate(self.deck.slides) if x is sl), 0) + 1]
+                if x.layout == "section")
+        s = self.new_slide()
+        tc = t.text if t.dark else t.primary
+        heavy = dict(bold=kind != "mesh", heading=True, font=t.display_font, caps=t.caps, italic=t.italic,
+                     spacing=0.9)
+        num = f"{n:02d}"
+        if kind == "slant":
+            field = t.field or t.primary
+            fg = readable_on(field)
+            self.rect(s, 0, 0, W, H, field, mirror=False)
+            px = W * 0.62
+            p = art_mod.blobs(self.cache, [self._ac(1), self._ac(2), mix(self._ac(1), "FFFFFF", 0.4)],
+                              mix(field, self._ac(1), 0.35), seed=5 + n, strength=0.8)
+            self.picture(s, p, px, 0, W - px, H)
+            par = self.rect(s, px - 1.4, 0, 2.6, H, field, MSO_SHAPE.PARALLELOGRAM)
+            par.adjustments[0] = 0.45
+            stripe = self.rect(s, px + 0.5, 0, 0.6, H, t.accent, MSO_SHAPE.PARALLELOGRAM)
+            stripe.adjustments[0] = 2.2
+            tc, tw = fg, px - MARGIN - 0.6
+        elif kind == "network":
+            p = art_mod.network(self.cache, self._ac(0), seed=n + 3)
+            self.picture(s, p, W - 6.2, 0.3, 6.2, 4.6)
+            tw = W - 2 * MARGIN - 4.5
+        elif kind == "orb":
+            self.art_background(s, seed=6 + n)
+            self._orb(s, W - 4.6, 1.9, 3.3, tilt=12)
+            tw = W - 2 * MARGIN - 4.8
+        elif kind == "confetti":
+            self.confetti(s, W - 4.2, 0.5, 3.8, 6.4, 10, seed=10 + n)
+            tw = W - 2 * MARGIN - 4.4
+        elif kind == "mesh":
+            self.art_background(s, seed=6 + n, cover=True)
+            tw = W - 2 * MARGIN - 1.0
+        else:
+            self.art_background(s, seed=6 + n, cover=True)
+            if kind == "frame":
+                box = self.rect(s, MARGIN, 1.2, W - 2 * MARGIN, H - 2.4, t.surface, line=t.primary)
+                box.line.width = Pt(2)
+            tw = W - 2 * MARGIN - 1.0
+        x = MARGIN + (0.5 if kind == "frame" else 0)
+        self.text(s, x, 1.35, 3.0, 1.3, num, max_pt=72, min_pt=40, bold=True, heading=True, font=t.display_font,
+                  italic=t.italic, color=t.accent, anchor=MSO_ANCHOR.BOTTOM)
+        self.text(s, x, 2.75, tw, 2.3, sl.title, max_pt=54, min_pt=26, color=tc if kind != "neon" else "FFFFFF",
+                  anchor=MSO_ANCHOR.TOP, **heavy)
+        if sl.subtitle:
+            self.text(s, x, 5.15, tw, 0.8, sl.subtitle, max_pt=20, min_pt=12,
+                      color=mix(tc, t.bg if kind != "slant" else (t.field or t.primary), 0.3))
+        return s
+
+    def art_echo(self, s):
+        """A small piece of the cover's artwork on every content slide, kept clear of the title and body."""
+        t = self.t
+        kind = t.art
+        if kind == "orb":
+            p = art_mod.orb(self.cache, self._ac(0), self._ac(1), 700)
+            self.picture(s, p, W - 1.05, -0.55, 1.6, 1.6)
+            self.sparkle(s, W - 1.45, 0.75, 0.22, "FFFFFF" if t.dark else self._ac(0))
+        elif kind == "network":
+            p = art_mod.network(self.cache, mix(self._ac(0), t.bg, 0.35), seed=9, points=16)
+            self.picture(s, p, W - 2.6, -0.1, 2.6, 1.6)
+        elif kind == "waves":
+            p = art_mod.waves(self.cache, [self._ac(i) for i in range(3)], t.bg, seed=7)
+            self.picture_fill(s, p, 0, H - 0.6, W, 0.6, mirror=False)
+        elif kind == "neon":
+            p = art_mod.trails(self.cache, [self._ac(i) for i in range(4)], bg=t.bg, seed=8)
+            self.picture_fill(s, p, 0, H - 0.5, W, 0.5, mirror=False)
+        elif kind == "slant":
+            a = self.rect(s, W - 1.6, 0, 1.0, 0.9, t.field or t.primary, MSO_SHAPE.PARALLELOGRAM)
+            a.adjustments[0] = 0.5
+            b = self.rect(s, W - 0.75, 0, 0.45, 0.9, t.accent, MSO_SHAPE.PARALLELOGRAM)
+            b.adjustments[0] = 1.0
+        elif kind == "confetti":
+            self.confetti(s, W - 2.2, 0.15, 2.0, 1.0, 4, seed=21, scale=0.55)
+        elif kind == "mesh":
+            p = art_mod.blobs(self.cache, [self._ac(i) for i in range(3)], t.bg, seed=31, strength=0.9)
+            sh = self.picture(s, p, W - MARGIN - 0.55, 0.5, 0.55, 0.55)
+        elif kind == "frame":
+            f = self.rect(s, 0.25, 0.25, W - 0.5, H - 0.5, t.bg, line=mix(t.primary, t.bg, 0.55), mirror=False)
+            f.fill.background()
+            self.rect(s, 0.25, 0.25, 0.9, 0.12, t.accent, mirror=False)
+
     def signature_section(self, sl: Slide):
         t = self.t
+        if t.art:
+            return self.art_section(sl)
         field = t.field or t.primary
         fg = readable_on(field)
         s = self.new_slide()

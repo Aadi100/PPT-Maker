@@ -432,6 +432,14 @@ SIGNATURE_MOODS = {
     "ocean": ("blue", "fresh tech"), "playground": ("yellow", "education creative"),
     "clinic": ("teal", "health calm"), "terracotta": ("brown", "warm earthy"), "swiss": ("red", "minimal bold"),
     "sabz": ("green", "pakistan nature"),
+    # showcase themes with artwork
+    "orbit": ("blue", "business tech report"), "blush": ("pink", "creative education warm"),
+    "eclipse": ("purple", "tech bold"), "constellation": ("neutral", "business minimal report"),
+    "starlight": ("blue", "tech science"), "aurora": ("purple", "creative tech fresh"),
+    "seaglass": ("teal", "fresh health calm"), "neonnight": ("purple", "bold tech event"),
+    "afterglow": ("orange", "bold creative event"), "evergreen": ("green", "nature business"),
+    "skyline": ("blue", "business finance"), "ember": ("orange", "bold business"),
+    "frame": ("pink", "education creative"), "gallery": ("neutral", "luxury creative academic"),
 }
 
 

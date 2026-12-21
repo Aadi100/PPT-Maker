@@ -18,6 +18,11 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   remembered in the browser, and the public share page follows it.
 - **Honest numbers.** The AI is told not to invent statistics; charts without a source get the caption
   "Illustrative figures: check them before presenting".
+- **16 art templates.** Orbit, Blush, Eclipse, Constellation, Starlight, Aurora, Seaglass, Neon Night, Afterglow,
+  Evergreen, Skyline, Ember, Frame, Confetti, Mesh and Gallery: artwork drawn in each template's colours (glass
+  spheres with orbit rings, neon light trails, holographic ribbons, line networks, photos cut on a slant,
+  framed titles, scattered shapes, soft colour meshes with rounded photos) on the cover and section slides,
+  and a small piece of it on every slide (`app/art.py`).
 - **16 signature themes with designed covers.** Harbor, Ledger, Crossline, Glasswater, Bauhaus, Signal,
   Postcard, Fieldnote, Grove, Noir & Gold, Whitepaper, Launch, Studio, Playground, Clinic and Sabz. Each one has
   its own cover design (photo split, full-bleed photo with a dark wash, a card over the photo, an editorial

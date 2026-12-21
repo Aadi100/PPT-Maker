@@ -35,6 +35,10 @@ class Theme:
     motif: str = ""           # meta | rules | tiles ("" = none)
     field: str = ""           # colour of the cover's colour field (default: primary)
     meta_font: str = "Consolas"
+    # showcase themes: artwork drawn in the theme colours (orb | network | waves | neon | slant | frame)
+    art: str = ""
+    art_colors: tuple = ()    # colours for the artwork (default: primary, accent, accent2)
+    italic: bool = False      # display type set in italic
 
     def palette(self) -> list[str]:
         return list(self.chart_colors or (self.primary, self.accent, self.accent2, self.muted))
@@ -68,16 +72,72 @@ LEGACY: dict[str, Theme] = {t.key: t for t in [
 # Fonts: Aptos ships with Microsoft 365 on Windows and Mac (and downloads by itself in older Office 365),
 # Segoe UI and Bahnschrift with Windows, Georgia and Cambria everywhere.
 def _sig(key, name, dark, bg, surface, text, muted, primary, accent, accent2, head, body, *, cover, display,
-         caps=False, motif="", field="", style="clean", cards="soft", bg2="", bg_style="solid", charts=()):
+         caps=False, motif="", field="", style="clean", cards="soft", bg2="", bg_style="solid", charts=(),
+         art="", art_colors=(), italic=False):
     return Theme(key, name, dark, bg, surface, text, muted, primary, accent, accent2, heading_font=head,
                  body_font=body, style=style, cards=cards, bg2=bg2, bg_style=bg_style, cover=cover,
-                 display_font=display, caps=caps, motif=motif, field=field,
+                 display_font=display, caps=caps, motif=motif, field=field, art=art, art_colors=art_colors,
+                 italic=italic,
                  chart_colors=charts or (primary if not dark else accent, accent, accent2, muted))
 
 
 # Display faces: Bahnschrift (Windows 10 and later) has a condensed bold cut; Arial Black, Georgia and
 # Franklin Gothic come with Office; Aptos with Microsoft 365. Other systems fall back to a similar face.
 COND = "Bahnschrift SemiBold Condensed"
+# Showcase themes: rich artwork on the cover, on section slides and as a small echo on every slide, the way
+# the most-downloaded template libraries look: glass spheres, light trails, holographic ribbons, line networks,
+# photos cut on a slant and framed titles. All artwork is drawn here in the theme's colours.
+HEAVY = "Arial Black"
+SHOWCASE: list[Theme] = [
+    _sig("orbit", "Orbit", False, "F5F7FF", "FFFFFF", "0E1433", "4A5378", "1530B8", "2F5BFF", "F59E0B",
+         "Arial Black", "Aptos", cover="art", art="orb", display=HEAVY, caps=True, cards="shadow",
+         art_colors=("1230C8", "8FB8FF", "C7D6FF")),
+    _sig("blush", "Blush", False, "FFF6F6", "FFFFFF", "2B1418", "6E4F55", "B4123A", "E11D48", "F59E0B",
+         "Georgia", "Aptos", cover="art", art="orb", display="Georgia", caps=True, cards="shadow",
+         art_colors=("D3123F", "FFB4C2", "FFE1E7")),
+    _sig("eclipse", "Eclipse", True, "0B0F24", "151B38", "EEF0FF", "A5ABD0", "FFFFFF", "A78BFA", "22D3EE",
+         "Arial Black", "Aptos", cover="art", art="orb", display=HEAVY, caps=True,
+         art_colors=("4C1D95", "C4B5FD", "312E81")),
+    _sig("constellation", "Constellation", False, "FFFFFF", "F4F5F7", "111318", "585D69", "111318", "2563EB",
+         "F59E0B", "Arial Black", "Aptos", cover="art", art="network", display=HEAVY, cards="outline",
+         art_colors=("1B1D23",)),
+    _sig("starlight", "Starlight", True, "0A1430", "13204A", "E8EEFF", "9EACD3", "FFFFFF", "60A5FA", "FBBF24",
+         "Arial Black", "Aptos", cover="art", art="network", display=HEAVY, art_colors=("8EC5FF",)),
+    _sig("aurora", "Aurora", False, "F4F2FF", "FFFFFF", "1E1B4B", "5B5787", "4338CA", "7C3AED", "EC4899",
+         "Arial Black", "Aptos", cover="art", art="waves", display=HEAVY, caps=True, cards="shadow",
+         art_colors=("6D5BFF", "47B8F5", "F072B6")),
+    _sig("seaglass", "Seaglass", False, "EFFAF6", "FFFFFF", "0F2A26", "4D6B66", "0F766E", "10B981", "0EA5E9",
+         "Arial Black", "Aptos", cover="art", art="waves", display=HEAVY, cards="shadow",
+         art_colors=("14B8A6", "38BDF8", "34D399")),
+    _sig("neonnight", "Neon Night", True, "050507", "121218", "F4F4F8", "A1A1B3", "FFFFFF", "FF2D95", "00E5FF",
+         "Arial Black", "Aptos", cover="art", art="neon", display=HEAVY, caps=True, italic=True,
+         art_colors=("FF2D95", "00E5FF", "FFD400", "7C4DFF")),
+    _sig("afterglow", "Afterglow", True, "12081F", "1F1233", "F7F0FF", "B9A9D1", "FFFFFF", "FB923C", "F472B6",
+         "Arial Black", "Aptos", cover="art", art="neon", display=HEAVY, caps=True, italic=True,
+         art_colors=("FB923C", "F472B6", "A855F7", "FACC15")),
+    _sig("evergreen", "Evergreen", False, "FFFFFF", "EEF6F1", "12261E", "4F665B", "1F5E4A", "22C55E", "0EA5E9",
+         "Arial Black", "Aptos", cover="art", art="slant", display=HEAVY, field="1D5A47", cards="tint",
+         art_colors=("1D5A47", "22C55E", "A7F3D0")),
+    _sig("skyline", "Skyline", False, "FFFFFF", "EEF3FF", "0F1A33", "4E5B78", "1E40AF", "3B82F6", "F59E0B",
+         "Arial Black", "Aptos", cover="art", art="slant", display=HEAVY, field="1E3A9E", cards="tint",
+         art_colors=("1E3A9E", "60A5FA", "DBEAFE")),
+    _sig("ember", "Ember", True, "2B2B2E", "38383C", "F5F5F4", "B5B5B0", "FFFFFF", "F97316", "FBBF24",
+         "Arial Black", "Aptos", cover="art", art="slant", display=HEAVY, field="2B2B2E",
+         art_colors=("F97316", "FDBA74", "3F3F46")),
+    _sig("frame", "Frame", False, "FFF5F8", "FFFFFF", "2A1220", "6E5563", "BE185D", "EC4899", "F59E0B",
+         "Arial Black", "Aptos", cover="art", art="frame", display=HEAVY, caps=True, cards="shadow",
+         art_colors=("F9A8D4", "FBCFE8", "FDE68A")),
+    _sig("confetti", "Confetti", True, "141633", "1F2247", "F4F2FF", "AEB0D6", "F5B83D", "F5B83D", "EF5A3C",
+         "Arial Black", "Aptos", cover="art", art="confetti", display=HEAVY,
+         art_colors=("F5B83D", "EF5A3C", "4FB6E8", "7B5CF0", "EC4899")),
+    _sig("mesh", "Mesh", False, "FBF8F6", "FFFFFF", "1E1A1D", "62585E", "1E1A1D", "D9468C", "F08A4B",
+         "Georgia", "Aptos", cover="art", art="mesh", display="Georgia", cards="shadow",
+         art_colors=("F3A3C7", "F7B58A", "C9B6F2")),
+    _sig("gallery", "Gallery", False, "F6F5F2", "FFFFFF", "1A1A18", "5C5B55", "1A1A18", "CA8A04", "2563EB",
+         "Georgia", "Aptos", cover="art", art="frame", display="Georgia", caps=True, cards="outline",
+         art_colors=("E7E5DF", "F3E8C8", "DDE3EE")),
+]
+
 SIGNATURE: list[Theme] = [
     _sig("corporate", "Harbor", False, "FFFFFF", "EEF3FA", "0F1E33", "4B5B70", "0B3B75", "1D6FE0", "0E9F9B",
          "Aptos Display", "Aptos", cover="split", display=COND, caps=True, motif="meta", field="1E3FA8",
@@ -119,7 +179,7 @@ SIGNATURE: list[Theme] = [
          "Aptos Display", "Aptos", cover="geometric", display="Georgia", caps=True, motif="tiles", field="0B3D2E"),
 ]
 
-THEMES: dict[str, Theme] = {t.key: t for t in SIGNATURE}
+THEMES: dict[str, Theme] = {t.key: t for t in SHOWCASE + SIGNATURE}
 
 def is_theme(key: str) -> bool:
     return key in THEMES or key in LEGACY or themegen.parse(key) is not None

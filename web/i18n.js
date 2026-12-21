@@ -4,7 +4,7 @@
 const UR = {
   // themes gallery, videos (round 11)
   "Themes": "تھیمز", "Gallery": "گیلری", "Describe it": "بیان کریں", "Build your own": "اپنی بنائیں", "Saved": "محفوظ",
-  "Browse 1,000+ themes": "1,000 سے زیادہ تھیمز دیکھیں", "Use this theme": "یہ تھیم لگائیں", "Selected": "منتخب",
+  "Browse all templates": "تمام ڈیزائن ٹیمپلیٹس دیکھیں", "Design template": "ڈیزائن ٹیمپلیٹ", "Use this theme": "یہ تھیم لگائیں", "Selected": "منتخب",
   "All": "سب", "Light": "روشن", "Dark": "گہری", "Any style": "کوئی بھی انداز", "Any font": "کوئی بھی فونٹ",
   "All colours": "تمام رنگ", "Show more": "مزید دکھائیں", "Find themes": "تھیمز ڈھونڈیں", "Colours": "رنگ", "Main": "مین",
   "Accent": "نمایاں رنگ", "From my logo": "میرے لوگو سے", "Mode": "انداز", "Fonts": "فونٹس", "Slide style": "سلائیڈ کا انداز",
@@ -145,7 +145,7 @@ const UR = {
   "All slides": "تمام سلائیڈز", "It may have been turned off by its owner.": "ہو سکتا ہے اس کے مالک نے اسے بند کر دیا ہو۔", "Next slide": "اگلی سلائیڈ", "Previous slide": "پچھلی سلائیڈ",
   "No notes on this slide.": "اس سلائیڈ پر کوئی نوٹس نہیں۔", "Previous": "پچھلی", "Next": "اگلی", "Close": "بند کریں",
   // starter templates
-  "Start from a template": "کسی سانچے سے شروع کریں", "A proven slide order for common decks. The AI writes it for your topic.": "عام پریزنٹیشنز کے لیے آزمودہ ترتیب۔ AI اسے آپ کے موضوع کے لیے لکھتا ہے۔",
+  "Start from a slide plan": "سلائیڈ پلان سے شروع کریں", "A proven slide order for common decks. The AI writes it for your topic.": "عام پریزنٹیشنز کے لیے آزمودہ ترتیب۔ AI اسے آپ کے موضوع کے لیے لکھتا ہے۔",
   "Template": "سانچہ", "Clear": "ہٹائیں", "Slide order": "سلائیڈز کی ترتیب",
   "Paste straight from Excel or Google Sheets, or type label | number per line. A first row of names makes several series.": "ایکسل یا گوگل شیٹس سے سیدھا پیسٹ کریں، یا ہر سطر پر نام | عدد لکھیں۔ پہلی قطار میں نام ہوں تو کئی سیریز بنتی ہیں۔",
   "Paste straight from Excel or Google Sheets, or type one row per line with cells split by |. The first row is the header.": "ایکسل یا گوگل شیٹس سے سیدھا پیسٹ کریں، یا ہر سطر ایک قطار لکھیں اور خانے | سے الگ کریں۔ پہلی قطار سرخی ہے۔",
