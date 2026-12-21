@@ -1043,6 +1043,8 @@ class Renderer:
         n = len(items)
         if self.var(sl, "process") == 1 and 2 <= n <= 5:
             return self._process_arrows(s, items)
+        if self.t.cover:
+            return self._process_signature(s, items)
         gap = 0.25
         cw = (W - 2 * MARGIN - gap * (n - 1)) / n
         block = 3.9
@@ -1060,6 +1062,78 @@ class Renderer:
                       align=PP_ALIGN.CENTER, color=self.t.primary if not self.t.dark else self.t.text)
             self.text(s, x, y + 2.05, cw, block - 2.05, it.text, max_pt=19, min_pt=11,
                       align=PP_ALIGN.CENTER, color=self.t.muted)
+        return s
+
+    def _process_signature(self, s, items):
+        """Steps as open columns: a big step number in the display type over a thin rule, then the words."""
+        t = self.t
+        n = len(items)
+        gap = 0.45
+        cw = (W - 2 * MARGIN - gap * (n - 1)) / n
+        has_text = any(it.text for it in items)
+        bh = 4.2 if has_text else 3.0
+        y = BODY_Y + (BODY_BOTTOM - BODY_Y - bh) / 2 + 0.45
+        rule = mix(t.text, t.bg, 0.7)
+        for i, it in enumerate(items):
+            x = MARGIN + i * (cw + gap)
+            col = t.accent if i == n - 1 else (t.primary if not t.dark else t.text)
+            self.text(s, x, y, cw, 1.4, f"{i + 1:02d}", max_pt=72, min_pt=30, bold=True, heading=True,
+                      font=t.display_font or None, color=col, anchor=MSO_ANCHOR.BOTTOM, spacing=0.85)
+            self.hairline(s, x, y + 1.6, x + cw, y + 1.6, rule)
+            self.rect(s, x, y + 1.57, 0.6, 0.06, t.accent)
+            self.text(s, x, y + 1.8, cw, 0.8, it.title, max_pt=24, min_pt=13, bold=True, heading=True,
+                      color=t.primary if not t.dark else t.text)
+            if it.text:
+                self.text(s, x, y + 2.6, cw, bh - 2.6, it.text, max_pt=19, min_pt=11, color=t.muted)
+        return s
+
+    def _timeline_signature(self, s, items):
+        """Years set big in the display type above one long rule, the event under each."""
+        t = self.t
+        n = len(items)
+        cw = (W - 2 * MARGIN) / n
+        ly = BODY_Y + (BODY_BOTTOM - BODY_Y) * 0.5
+        self.hairline(s, MARGIN, ly, W - MARGIN, ly, mix(t.text, t.bg, 0.55), pt=1.25)
+        for i, it in enumerate(items):
+            x = MARGIN + i * cw
+            last = i == n - 1
+            self.text(s, x, ly - 1.55, cw - 0.25, 1.35, it.value, max_pt=60, min_pt=22, bold=True, heading=True,
+                      font=t.display_font or None, color=t.accent if last else (t.primary if not t.dark else t.text),
+                      anchor=MSO_ANCHOR.BOTTOM, spacing=0.85)
+            self.rect(s, x + 0.02, ly - 0.13, 0.26, 0.26, t.accent if last else t.bg, MSO_SHAPE.OVAL,
+                      line=t.accent)
+            self.text(s, x, ly + 0.35, cw - 0.3, 0.75, it.title, max_pt=22, min_pt=12, bold=True,
+                      color=t.primary if not t.dark else t.text)
+            if it.text:
+                self.text(s, x, ly + 1.1, cw - 0.3, BODY_BOTTOM - ly - 1.1, it.text, max_pt=18, min_pt=10,
+                          color=t.muted)
+        return s
+
+    def _team_signature(self, s, items):
+        """People as large initial discs in the theme colours, names in the display type."""
+        t = self.t
+        n = len(items)
+        gap = 0.5
+        cw = (W - 2 * MARGIN - gap * (n - 1)) / n
+        d = min(2.0, cw - 0.6)
+        bh = d + 1.6
+        y = BODY_Y + (BODY_BOTTOM - BODY_Y - bh) / 2 + 0.1
+        pal = [c for c in (t.field or t.primary, t.accent, t.accent2, t.primary, t.muted)
+               if contrast(c, t.bg) >= 1.6] or [t.accent]
+        for i, it in enumerate(items):
+            x = MARGIN + i * (cw + gap)
+            col = pal[i % len(pal)]
+            self.rect(s, x + (cw - d) / 2, y, d, d, col, MSO_SHAPE.OVAL)
+            initials = "".join(w[0] for w in it.title.split()[:2]).upper() or "?"
+            self.text(s, x + (cw - d) / 2, y, d, d, initials, size=int(d * 22), bold=True, heading=True,
+                      font=t.display_font or None, color=readable_on(col), align=PP_ALIGN.CENTER,
+                      anchor=MSO_ANCHOR.MIDDLE)
+            self.text(s, x, y + d + 0.3, cw, 0.6, it.title, max_pt=24, min_pt=13, bold=True, heading=True,
+                      font=t.display_font or None, align=PP_ALIGN.CENTER,
+                      color=t.primary if not t.dark else t.text)
+            if it.text:
+                self.text(s, x, y + d + 0.95, cw, 0.4, it.text, size=11, color=t.muted, font=t.meta_font,
+                          caps=True, tracking=1.5, align=PP_ALIGN.CENTER)
         return s
 
     def _process_arrows(self, s, items):
@@ -1098,6 +1172,8 @@ class Renderer:
         n = len(items)
         if self.var(sl, "timeline") == 1 and 3 <= n <= 6:
             return self._timeline_zigzag(s, items)
+        if self.t.cover:
+            return self._timeline_signature(s, items)
         cw = (W - 2 * MARGIN) / n
         ly = BODY_Y + max(1.35, (BODY_BOTTOM - BODY_Y - 3.6) / 2 + 1.1)
         self.rect(s, MARGIN, ly, W - 2 * MARGIN, 0.06, self.t.primary if not self.t.dark else self.t.muted)
@@ -1213,6 +1289,8 @@ class Renderer:
         self.title(s, sl)
         items = sl.items[:6]
         n = len(items)
+        if self.t.cover and 1 <= n <= 4:
+            return self._team_signature(s, items)
         cols = n if n <= 4 else 3
         rows = (n + cols - 1) // cols
         gap = 0.35
@@ -1261,7 +1339,7 @@ class Renderer:
             self.card(s, x, y - (0.15 if is_hot else 0), cw, ch + (0.15 if is_hot else 0), fill)
             self.text(s, x + 0.3, y + 0.25, cw - 0.6, 0.5, it.title, max_pt=18, min_pt=12, bold=True, color=sub)
             self.text(s, x + 0.3, y + 0.75, cw - 0.6, 0.95, it.value, max_pt=34, min_pt=18, bold=True,
-                      heading=True, color=fg if is_hot else (self.t.primary if not self.t.dark else self.t.accent))
+                      heading=True, font=self.t.display_font or None, color=fg if is_hot else (self.t.primary if not self.t.dark else self.t.accent))
             self.rect(s, x + 0.3, y + 1.8, cw - 0.6, 0.02, mix(sub, fill, 0.5), mirror=True)
             feats = [l.strip() for l in it.text.split("\n") if l.strip()]
             self.text(s, x + 0.3, y + 1.95, cw - 0.6, ch - 2.15, feats, max_pt=18, min_pt=10, bullets=True,
