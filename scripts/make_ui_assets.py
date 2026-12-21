@@ -76,7 +76,8 @@ def theme_previews(dest: Path) -> None:
             _abstract(key, t / f"{key}.jpg")
             deck = Deck(id="t", title="Your presentation", author="Radixyn", theme=key, slides=[
                 Slide(layout="title", title="Your presentation title", subtitle="A clear subtitle goes here",
-                      image=ImageRef(path=f"{key}.jpg", license="Uploaded")),
+                      # art templates show their own drawn art; the others get a soft colour study
+                      image=None if get_theme(key).art else ImageRef(path=f"{key}.jpg", license="Uploaded")),
                 Slide(layout="icon_grid", title="Three ideas that matter", items=[
                     Item(title="Faster", text="Ready in a minute", icon="zap"),
                     Item(title="Clearer", text="One idea per slide", icon="lightbulb"),
