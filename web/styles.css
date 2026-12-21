@@ -1,32 +1,44 @@
-/* Radixyn UI — design tokens and components.
-   Type: Inter (UI), Noto Nastaliq Urdu (Urdu text). Spacing on a 4 px grid. Light and dark themes. */
-@font-face{font-family:"Inter";src:url(/fonts/inter-latin.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Inter";src:url(/fonts/inter-latin-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+/* Radixyn Slides UI.
+   Look: a print studio desk. Warm paper, black ink, one vermilion mark. Hairline rules instead of shadows,
+   small radii, a serif for headlines (Instrument Serif), IBM Plex Sans for the interface, IBM Plex Mono
+   for labels and numbers, Noto Nastaliq Urdu for Urdu. Spacing on a 4 px grid. Light and dark. */
+@font-face{font-family:"Plex";src:url(/fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex";src:url(/fonts/ibm-plex-sans-latin-400-italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Plex";src:url(/fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Plex";src:url(/fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2");font-weight:600 700;font-display:swap}
+@font-face{font-family:"Plex Mono";src:url(/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Mono";src:url(/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2");font-weight:500 700;font-display:swap}
+@font-face{font-family:"Serif";src:url(/fonts/instrument-serif-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Serif";src:url(/fonts/instrument-serif-latin-400-italic.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:"Nastaliq";src:url(/fonts/NotoNastaliqUrdu-Regular.ttf) format("truetype");font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
 
 :root{
-  --font:"Inter","Nastaliq",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --brand-50:#eef1fd;--brand-100:#dfe4fb;--brand-200:#c2cbf7;--brand-500:#4f5fe0;--brand-600:#3d4cc9;--brand-700:#2f3c9e;--brand-800:#26307c;
-  --teal-500:#14b8a6;--amber-500:#f59e0b;--red-500:#e5484d;--red-50:#fdecec;--green-600:#16a34a;--green-50:#e9f8ee;
-  --bg:#f7f8fb;--bg-sub:#f0f2f7;--surface:#ffffff;--surface-2:#f9fafc;--border:#e4e7ef;--border-strong:#cfd4e1;
-  --text:#121630;--text-2:#4a5170;--text-3:#7d8398;--on-brand:#fff;
-  --focus:0 0 0 3px color-mix(in srgb,var(--brand-500) 35%,transparent);
-  --sh-1:0 1px 2px rgb(16 24 64/.06);--sh-2:0 1px 2px rgb(16 24 64/.05),0 4px 12px rgb(16 24 64/.06);
-  --sh-3:0 2px 4px rgb(16 24 64/.04),0 12px 32px rgb(16 24 64/.10);--sh-slide:0 1px 2px rgb(16 24 64/.08),0 8px 28px rgb(16 24 64/.12);
-  --r-1:6px;--r-2:10px;--r-3:14px;--r-4:20px;
+  --font:"Plex","Nastaliq",ui-sans-serif,system-ui,"Segoe UI",sans-serif;
+  --serif:"Serif","Nastaliq",Georgia,"Times New Roman",serif;
+  --mono:"Plex Mono",ui-monospace,Consolas,monospace;
+  /* "brand" is the ink; the one colour is --mark */
+  --brand-50:#ece8de;--brand-100:#e2ddd0;--brand-200:#c9c2b2;--brand-500:#1a1814;--brand-600:#1a1814;--brand-700:#1a1814;--brand-800:#000;
+  --mark:#c8401c;--mark-soft:#f3dfd5;
+  --teal-500:#2f6f62;--amber-500:#b7791f;--red-500:#b42318;--red-50:#f6e3df;--green-600:#2f6f3e;--green-50:#e3ecdf;
+  --bg:#f4f1ea;--bg-sub:#ebe7dd;--surface:#fbfaf6;--surface-2:#f7f5ef;--border:#dcd6c8;--border-strong:#bdb5a3;
+  --text:#1a1814;--text-2:#4f4a42;--text-3:#857e71;--on-brand:#fbfaf6;
+  --focus:0 0 0 2px var(--bg),0 0 0 4px var(--mark);
+  --sh-1:none;--sh-2:none;--sh-3:0 1px 0 var(--border),6px 6px 0 color-mix(in srgb,var(--text) 10%,transparent);
+  --sh-slide:0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent);
+  --r-1:3px;--r-2:4px;--r-3:6px;--r-4:8px;
   --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:20px;--s-6:24px;--s-8:32px;--s-10:40px;--s-12:48px;--s-16:64px;
-  --t-xs:12px;--t-sm:13px;--t-base:14px;--t-md:15px;--t-lg:17px;--t-xl:20px;--t-2xl:26px;--t-3xl:34px;--t-4xl:44px;
+  --t-xs:12px;--t-sm:13px;--t-base:14px;--t-md:15px;--t-lg:17px;--t-xl:22px;--t-2xl:30px;--t-3xl:40px;--t-4xl:60px;
   --ease:cubic-bezier(.2,.7,.2,1);
   color-scheme:light;
 }
 :root[data-theme=dark]{
-  --brand-50:#1c2148;--brand-100:#232a5c;--brand-200:#323c82;--brand-500:#7c88f5;--brand-600:#8f9af7;--brand-700:#aab3fa;--brand-800:#c8cefc;
-  --bg:#0c0f1d;--bg-sub:#11152a;--surface:#141933;--surface-2:#191f3d;--border:#262d52;--border-strong:#353e6b;
-  --text:#eef0fb;--text-2:#b4b9d6;--text-3:#878daf;--on-brand:#0c0f1d;--red-50:#3a1518;--green-50:#10301d;
-  --sh-1:none;--sh-2:0 1px 0 rgb(255 255 255/.03),0 6px 18px rgb(0 0 0/.35);--sh-3:0 16px 40px rgb(0 0 0/.5);--sh-slide:0 10px 30px rgb(0 0 0/.45);
+  --brand-50:#24221e;--brand-100:#2b2924;--brand-200:#3a372f;--brand-500:#ede8dd;--brand-600:#ede8dd;--brand-700:#ede8dd;--brand-800:#fff;
+  --mark:#ee6a43;--mark-soft:#3a2219;
+  --bg:#141311;--bg-sub:#1b1a17;--surface:#1c1b18;--surface-2:#201f1b;--border:#34312b;--border-strong:#4a463d;
+  --text:#ede8dd;--text-2:#bdb6a8;--text-3:#8d8679;--on-brand:#141311;--red-50:#3a1714;--green-50:#17281b;
+  --sh-3:0 1px 0 var(--border),6px 6px 0 rgb(0 0 0/.35);
   color-scheme:dark;
 }
-:root[data-theme=dark] .btn-primary{--on-brand:#0c0f1d}
 
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -520,3 +532,149 @@ dialog.dlg-gallery{width:min(1120px,calc(100vw - 32px));max-height:calc(100vh - 
   background:linear-gradient(135deg,var(--brand-50),color-mix(in srgb,#14b8a6 12%,var(--surface)));color:var(--brand-700);box-shadow:var(--sh-slide)}
 .auto-prev .small{max-width:34ch}
 .theme-preview img.hidden{display:none}
+
+
+/* ================= Radixyn Slides look (overrides) ================= */
+body{font-feature-settings:normal;letter-spacing:0}
+h1,h2,h3,h4{font-weight:600;letter-spacing:-.01em}
+h1,.page-head h1,.hero h1,.dlg h2,.gal-head h2,.progress-card h2,.empty h3,.plan h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+.mono,.section-title,.hint .mono{font-family:var(--mono)}
+.section-title{font-size:11px;font-weight:500;letter-spacing:.08em;color:var(--text-3)}
+a{color:var(--text);text-decoration-color:var(--mark);text-underline-offset:3px}
+::selection{background:var(--mark-soft)}
+
+/* app bar: a ruled masthead */
+.appbar{height:56px;background:var(--bg);backdrop-filter:none;border-bottom:1px solid var(--text)}
+.brand{gap:10px;font-weight:600}
+.brand-mark{width:28px;height:28px;border-radius:2px;background:var(--text);color:var(--bg);box-shadow:none;font-family:var(--serif);font-size:21px;line-height:1;padding-bottom:2px}
+.brand-text{font-family:var(--serif);font-size:22px;font-weight:400;letter-spacing:-.01em}
+.brand small{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-left:4px}
+.nav-item{border-radius:0;padding:6px 2px;margin:0 10px;color:var(--text-2);border-bottom:2px solid transparent;height:56px}
+.nav-item .icon{display:none}
+.nav-item:hover{background:none;color:var(--text)}
+.nav-item[aria-current=page]{background:none;color:var(--text);border-bottom-color:var(--mark)}
+.plan-pill{border-radius:2px;background:transparent;border:1px solid var(--border-strong);color:var(--text);font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.02em}
+.meter{height:3px;border-radius:0;background:var(--border)}.meter i{border-radius:0;background:var(--mark)}
+
+/* buttons: ink blocks */
+.btn{border-radius:var(--r-2);font-weight:500;letter-spacing:.01em;transition:background .12s,border-color .12s,color .12s}
+.btn:active{transform:none}
+.btn-primary{background:var(--text);color:var(--on-brand);box-shadow:none}
+.btn-primary:hover,:root[data-theme=dark] .btn-primary:hover{background:var(--mark);color:#fff}
+.btn-secondary{background:transparent;border-color:var(--text);box-shadow:none}
+.btn-secondary:hover{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn-ghost:hover{background:var(--bg-sub)}
+.btn-lg{border-radius:var(--r-2)}
+.btn .kbd{border-radius:2px;font-family:var(--mono)}
+
+/* fields */
+.label{font-weight:500}
+.input,.select,.textarea{border-radius:var(--r-2);background-color:var(--surface);border-color:var(--border-strong)}
+.input:focus,.select:focus,.textarea:focus{border-color:var(--text);box-shadow:none;outline:2px solid var(--mark);outline-offset:1px}
+:focus-visible{box-shadow:none;outline:2px solid var(--mark);outline-offset:2px;border-radius:var(--r-1)}
+.seg{padding:0;gap:0;background:transparent;border:1px solid var(--border-strong);border-radius:var(--r-2);overflow:hidden}
+.seg button{height:36px;border-radius:0;border-left:1px solid var(--border-strong);font-weight:500}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--text);color:var(--bg);box-shadow:none}
+.stepper{border-radius:var(--r-2)}.stepper output{font-family:var(--mono);font-weight:500}
+.switch input{width:34px;height:18px;border-radius:2px;background:var(--border-strong)}
+.switch input::after{top:2px;left:2px;width:14px;height:14px;border-radius:1px;box-shadow:none;background:var(--surface)}
+.switch input:checked{background:var(--text)}.switch input:checked::after{transform:translateX(16px);background:var(--bg)}
+
+/* surfaces: paper sheets with hairlines */
+.card{border-radius:var(--r-3);box-shadow:none;background:var(--surface)}
+.chip{border-radius:var(--r-2);height:30px;background:transparent;border-color:var(--border-strong);color:var(--text-2)}
+.chip:hover{background:var(--text);color:var(--bg);border-color:var(--text)}
+.badge{border-radius:2px;font-family:var(--mono);font-weight:500;letter-spacing:.02em}
+.badge-brand{background:var(--mark-soft);color:var(--mark)}
+
+/* create */
+.hero h1{font-size:var(--t-4xl);line-height:1.02;letter-spacing:-.02em}
+.hero h1 em{font-style:italic;background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--mark)}
+.hero p{color:var(--text-2);font-size:var(--t-md);max-width:560px}
+.composer{border:1px solid var(--text);border-radius:var(--r-3)}
+.composer:focus-within{border-color:var(--text);box-shadow:4px 4px 0 var(--mark)}
+.composer textarea{font-size:19px;font-family:var(--serif);line-height:1.4}
+.composer-bar{background:transparent;border-top:1px dashed var(--border-strong)}
+.file-chip{border-radius:2px;background:var(--mark-soft);color:var(--text)}
+.drop-overlay{background:color-mix(in srgb,var(--bg) 85%,transparent);border:2px dashed var(--text);color:var(--text);font-family:var(--serif);font-size:32px;font-weight:400}
+.ideas .subtle,.ideas > span:first-child{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.tpl{border-radius:0!important;box-shadow:none!important;background:transparent!important;border:0!important;border-top:1px solid var(--border-strong)!important;padding:12px 2px!important}
+.tpl:hover{border-top-color:var(--text)!important}
+.tpl[aria-pressed=true]{border-top:2px solid var(--mark)!important}
+.tpl-ic{display:none!important}
+.tpl-n{font-family:var(--mono);font-size:11px;color:var(--mark);letter-spacing:.06em}
+.settings-card,.c-settings > .card{border-color:var(--border-strong)}
+.cta-bar{border-top:1px solid var(--text)}
+.usage-line{font-family:var(--mono);font-size:12px}
+.theme-panel{border-color:var(--border-strong)}
+.theme-preview img{border-radius:2px}
+.theme-opt img,.theme-opt .mini{border-radius:2px}
+.theme-opt[aria-pressed=true] img,.theme-opt[aria-pressed=true] .mini{box-shadow:0 0 0 2px var(--mark)}
+.theme-opt:hover img{transform:none}
+.auto-tile{border-radius:2px;background:var(--surface);color:var(--text);border:1px dashed var(--text);box-shadow:none}
+.auto-tile b{font-family:var(--serif);font-weight:400;font-size:22px;font-style:italic}
+.auto-tile .icon{display:none}
+.theme-opt[aria-pressed=true] .auto-tile{box-shadow:0 0 0 2px var(--mark);border-style:solid}
+.auto-prev{border-radius:2px;background:var(--surface);color:var(--text);box-shadow:none;border:1px dashed var(--border-strong);align-items:flex-start;text-align:left}
+.auto-prev .icon{display:none}
+.auto-prev b{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.1}
+
+/* progress, outline, editor */
+.bar{height:4px;border-radius:0}.bar i{border-radius:0;background:var(--mark)}
+.steps .dot{border-radius:2px}
+.steps li.done .dot{background:var(--text);border-color:var(--text);color:var(--bg)}
+.steps li.now .dot{border-color:var(--mark);color:var(--mark)}
+.ol-item{border-radius:var(--r-2)}.ol-num{border-radius:2px;font-family:var(--mono);background:transparent;border:1px solid var(--border-strong)}
+.ed-bar{background:var(--bg)}
+.ed-title{font-family:var(--serif);font-size:22px;font-weight:400}
+.film{background:var(--bg)}
+.thumb .frame{border-radius:2px}
+.thumb b{font-family:var(--mono);font-weight:500}
+.thumb[aria-current=true] .frame{box-shadow:0 0 0 2px var(--mark)}
+.thumb[aria-current=true] b{color:var(--mark)}
+.stage{background:var(--bg-sub)}
+.canvas{border-radius:0;box-shadow:0 0 0 1px var(--border-strong),8px 8px 0 color-mix(in srgb,var(--text) 8%,transparent)}
+.inspector{background:var(--bg)}
+.tab{font-weight:500}
+.tab[aria-selected=true]{border-color:var(--mark)}
+.issue{border-radius:var(--r-2);background:transparent}
+.score-ring{background:radial-gradient(closest-side,var(--bg) 78%,transparent 80% 100%),conic-gradient(var(--mark) calc(var(--p)*1%),var(--border) 0);font-family:var(--mono);font-weight:500}
+
+/* decks, pricing */
+.deck-card{border-radius:var(--r-3);border-color:var(--border-strong);background:var(--surface)}
+.deck-card:hover{box-shadow:6px 6px 0 color-mix(in srgb,var(--text) 10%,transparent);transform:translate(-2px,-2px)}
+.deck-card h3{font-family:var(--serif);font-weight:400;font-size:20px}
+.empty{border-radius:var(--r-3)}
+.empty .em-icon{border-radius:2px;background:transparent;border:1px solid var(--text);color:var(--text)}
+.plan{border-color:var(--border-strong)}
+.plan.hot{border-color:var(--text);box-shadow:6px 6px 0 var(--mark)}
+.price b{font-family:var(--serif);font-weight:400;font-size:56px}
+.feats .icon{color:var(--mark)}
+.usage-bar,.usage-bar i{border-radius:0}.usage-bar i{background:var(--mark)}
+
+/* overlays */
+dialog{border-radius:var(--r-3);border:1px solid var(--text);box-shadow:var(--sh-3)}
+dialog::backdrop{background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:none}
+.menu{border-radius:var(--r-3);border-color:var(--text);box-shadow:var(--sh-3)}
+.menu button,.menu a{border-radius:2px}
+.toast{border-radius:var(--r-2);background:var(--text);color:var(--bg);box-shadow:none}
+:root[data-theme=dark] .toast{background:var(--text);color:var(--bg)}
+.skeleton{background:var(--bg-sub);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+.foot{font-family:var(--mono);font-size:11px;letter-spacing:.02em;border-top:1px solid var(--border)}
+
+/* theme gallery */
+.gal-head h2{font-size:34px}
+.fam,.fam span{border-radius:2px}
+.fam[aria-pressed=true]{box-shadow:0 0 0 2px var(--mark)}
+.mini{border-radius:2px}
+.gal-tile:hover .mini{transform:none;box-shadow:0 0 0 1px var(--text)}
+.gal-tile[aria-selected=true] .mini{box-shadow:0 0 0 2px var(--mark)}
+.gal-foot{background:var(--bg);border-top:1px solid var(--text);border-radius:0 0 var(--r-3) var(--r-3)}
+.sw3{border-radius:2px}
+.gal-fav[aria-pressed=true]{color:var(--mark)}
+[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3,.ur h1{font-family:"Nastaliq",var(--serif)}
+.tpl{grid-template-columns:1fr!important;gap:4px!important}
+.tpl-n{grid-row:auto}
+.hero h1{text-wrap:balance;font-size:56px}

@@ -18,6 +18,11 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   remembered in the browser, and the public share page follows it.
 - **Honest numbers.** The AI is told not to invent statistics; charts without a source get the caption
   "Illustrative figures: check them before presenting".
+- **16 signature themes, drawn by hand.** Studio, Editorial, Corporate, Midnight Neon, Pastel, Launch, Noir &
+  Gold, Scholar, Sage, Deep Ocean, Playground, Clinic, Terracotta, Swiss, Sabz and Radixyn: complete looks modelled
+  on the styles professional decks use today, with modern Office fonts (Aptos, Segoe UI, Georgia), large titles,
+  generous margins, soft cards and a colour-panel cover when there is no photo. Auto picks one of these for the
+  topic first.
 - **Over 1,000 ready themes, and 172,800 ways to build your own.** 60 original colour palettes in light and
   dark, 12 Office font pairings, 10 slide styles (side bar, top band, corner, frame, underline, soft shapes,
   dots, edge panel, stripes, minimal), solid, gradient or glow backgrounds and 4 card styles. Every theme is
@@ -42,7 +47,8 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   ($0.01 in DeepSeek's busy hours). Long documents are shrunk on the server first (key sentences, numbers kept).
 
 ## Web app
-- Design system: Inter type, a 4 px spacing grid, shared tokens for colour, radius and shadow, light and dark
+- Design system: a print-studio look of warm paper, black ink and one vermilion mark; Instrument Serif headlines,
+  IBM Plex Sans and Plex Mono (all bundled, SIL Open Font License); hairline rules instead of shadows. Earlier: a 4 px spacing grid, shared tokens for colour, radius and shadow, light and dark
   modes, Lucide icons, keyboard focus rings, and layouts for desktop, tablet and phone.
 - The editor shows the real slides (drawn from the .pptx by LibreOffice), so what you see is what you download.
   Edits save a moment after you stop typing; Undo and Redo cover every change, AI rewrites included.

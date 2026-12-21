@@ -29,7 +29,8 @@ UI_ICONS = ["sparkles", "file-up", "clipboard-paste", "type", "presentation", "l
             "zap", "globe", "shield-check", "circle-question-mark", "ellipsis", "pencil", "eye", "refresh-cw", "menu",
             "rocket", "briefcase-business", "graduation-cap", "clipboard-list", "megaphone", "book-open",
             "table", "layout-template", "chart-column",
-            "notebook-text", "monitor-up", "eye-off", "pause", "rotate-ccw", "a-arrow-up", "a-arrow-down", "clock"]
+            "notebook-text", "monitor-up", "eye-off", "pause", "rotate-ccw", "a-arrow-up", "a-arrow-down", "clock",
+            "heart", "film", "pipette"]
 
 
 def sprite() -> str:
@@ -57,7 +58,7 @@ def theme_previews(dest: Path) -> None:
         files = []
         for key in THEMES:
             deck = Deck(id="t", title="Your presentation", theme=key, slides=[
-                Slide(layout="title", title="Your presentation title", subtitle="A clear subtitle goes here"),
+                Slide(layout="title", title="Your presentation title", subtitle="A clear subtitle goes here", variant=0),
                 Slide(layout="icon_grid", title="Three ideas that matter", items=[
                     Item(title="Faster", text="Ready in a minute", icon="zap"),
                     Item(title="Clearer", text="One idea per slide", icon="lightbulb"),

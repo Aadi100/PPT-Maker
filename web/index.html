@@ -14,11 +14,11 @@
 
 <header class="appbar">
   <a class="brand" href="/" data-go="create" aria-label="Radixyn Slides">
-    <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-presentation"/></svg></span>
+    <span class="brand-mark" aria-hidden="true">R</span>
     <span class="brand-text" data-no-i18n>Radixyn <small>Slides</small></span>
   </a>
   <nav class="nav" aria-label="Main">
-    <button class="nav-item" data-go="create"><svg class="icon"><use href="/icons.svg#i-sparkles"/></svg><span>Create</span></button>
+    <button class="nav-item" data-go="create"><svg class="icon"><use href="/icons.svg#i-plus"/></svg><span>Create</span></button>
     <button class="nav-item" data-go="decks"><svg class="icon"><use href="/icons.svg#i-folder-open"/></svg><span>My decks</span></button>
     <button class="nav-item" data-go="pricing"><svg class="icon"><use href="/icons.svg#i-crown"/></svg><span>Pricing</span></button>
   </nav>
@@ -37,7 +37,7 @@
   <div class="create">
     <div class="c-intro">
       <div class="hero">
-        <h1 id="h-create">Presentations that open <em>perfectly</em> in PowerPoint</h1>
+        <h1 id="h-create">Real PowerPoint decks, <em>written for you.</em></h1>
         <p>Describe your topic or drop in a PDF, Word or PowerPoint file. You get a real, editable deck with speaker notes, in English, اردو or Roman Urdu.</p>
       </div>
 
@@ -81,7 +81,7 @@
           <div class="usage-line" id="usageLine"></div>
           <div class="spacer"></div>
           <button class="btn btn-secondary" id="btnOutline"><svg class="icon icon-sm"><use href="/icons.svg#i-list-ordered"/></svg>Review outline first</button>
-          <button class="btn btn-primary" id="btnMake"><svg class="icon icon-sm"><use href="/icons.svg#i-sparkles"/></svg>Generate deck</button>
+          <button class="btn btn-primary" id="btnMake">Make the deck<svg class="icon icon-sm"><use href="/icons.svg#i-chevron-right"/></svg></button>
         </div>
       </div>
 
@@ -107,7 +107,7 @@
     <aside class="summary card card-pad">
       <h2 class="label" style="font-size:15px">Summary</h2>
       <dl><dt>Slides</dt><dd id="sumSlides"></dd><dt>Language</dt><dd id="sumLang"></dd><dt>Tone</dt><dd id="sumTone"></dd><dt>Theme</dt><dd id="sumTheme"></dd></dl>
-      <button class="btn btn-primary btn-lg" id="olMake" style="width:100%"><svg class="icon"><use href="/icons.svg#i-wand-sparkles"/></svg>Write the slides</button>
+      <button class="btn btn-primary btn-lg" id="olMake" style="width:100%">Write the slides<svg class="icon"><use href="/icons.svg#i-chevron-right"/></svg></button>
     </aside>
   </div>
 </section>
@@ -164,7 +164,7 @@
       <aside class="inspector" aria-label="Slide settings">
         <div class="tabs" role="tablist">
           <button class="tab" role="tab" aria-selected="true" data-tab="content"><svg class="icon icon-sm"><use href="/icons.svg#i-pencil"/></svg>Edit</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="ai"><svg class="icon icon-sm"><use href="/icons.svg#i-wand-sparkles"/></svg>AI</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="ai"><svg class="icon icon-sm"><use href="/icons.svg#i-message-square-text"/></svg>Rewrite</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="picture"><svg class="icon icon-sm"><use href="/icons.svg#i-image"/></svg>Picture</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="check"><svg class="icon icon-sm"><use href="/icons.svg#i-shield-check"/></svg>Check</button>
         </div>
@@ -269,7 +269,7 @@
     </header>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-gtab="gallery" aria-selected="true"><svg class="icon icon-sm"><use href="/icons.svg#i-layout-grid"/></svg>Gallery</button>
-      <button class="tab" role="tab" data-gtab="describe" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-wand-sparkles"/></svg>Describe it</button>
+      <button class="tab" role="tab" data-gtab="describe" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-type"/></svg>Describe it</button>
       <button class="tab" role="tab" data-gtab="build" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-palette"/></svg>Build your own</button>
       <button class="tab" role="tab" data-gtab="saved" aria-selected="false"><svg class="icon icon-sm"><use href="/icons.svg#i-heart"/></svg>Saved</button>
     </div>
@@ -288,7 +288,7 @@
       </div>
       <div data-gpanel="describe" class="hidden">
         <div class="gal-describe">
-          <div class="input-row"><input class="input" id="galDescQ" placeholder="e.g. dark green and gold, elegant, for a wedding business" aria-label="Describe your theme"><button class="btn btn-primary" id="galDescGo"><svg class="icon icon-sm"><use href="/icons.svg#i-sparkles"/></svg>Find themes</button></div>
+          <div class="input-row"><input class="input" id="galDescQ" placeholder="e.g. dark green and gold, elegant, for a wedding business" aria-label="Describe your theme"><button class="btn btn-primary" id="galDescGo">Find themes</button></div>
           <div class="chips"><button type="button" class="chip desc-chip">calm blue for a bank</button><button type="button" class="chip desc-chip">playful pastel for kids</button><button type="button" class="chip desc-chip">dark neon tech startup</button><button type="button" class="chip desc-chip">earthy warm food brand</button><button type="button" class="chip desc-chip">sabz aur sunehra</button></div>
         </div>
         <div class="gal-grid" id="galDescGrid" role="listbox" aria-label="Matching themes"></div>

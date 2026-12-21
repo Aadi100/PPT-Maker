@@ -204,7 +204,8 @@ def test_repeated_layouts_get_different_looks(tmp_path):
 
 def test_auto_theme_follows_the_topic():
     def family(topic):
-        return themegen.SEED[themegen.auto_pick(topic, "", "professional").split("-")[1]][2]
+        k = themegen.auto_pick(topic, "", "professional")
+        return themegen.SIGNATURE_MOODS[k][0] if k in themegen.SIGNATURE_MOODS else themegen.SEED[k.split("-")[1]][2]
     assert family("Starting a home bakery in Lahore") in ("yellow", "orange", "brown", "red", "pink")
     assert family("Clean water for villages in Sindh") in ("green", "teal")
     assert themegen.auto_pick("Same topic") == themegen.auto_pick("Same topic")

@@ -23,10 +23,10 @@ const TOPIC_PH = () => $("#topic").dataset.ph || ($("#topic").dataset.ph = $("#t
 function renderTemplates() {
   const row = $("#tplRow"); if (!row) return; TOPIC_PH(); row.innerHTML = "";
   const ur = LANG.cur === "ur";
-  TEMPLATES.forEach((t) => {
+  TEMPLATES.forEach((t, i) => {
     const b = document.createElement("button"); b.className = "tpl"; b.type = "button"; b.dataset.key = t.key; b.setAttribute("data-no-i18n", "");
     b.setAttribute("aria-pressed", String(form.template === t.key)); b.title = ur ? t.blurb_ur : t.blurb;
-    b.innerHTML = `<span class="tpl-ic">${ic(t.icon)}</span><b>${esc(ur ? t.name_ur : t.name)}</b><small>${esc(tr("{n} slides", { n: t.slides }))}</small>`;
+    b.innerHTML = `<span class="tpl-n">${String(i + 1).padStart(2, "0")}</span><b>${esc(ur ? t.name_ur : t.name)}</b><small>${esc(tr("{n} slides", { n: t.slides }))}</small>`;
     b.onclick = () => pickTemplate(form.template === t.key ? "" : t.key);
     row.append(b);
   });
@@ -179,7 +179,7 @@ function renderThemes() {
   const featured = !auto && THEMES.some((t) => t.key === cur.key);
   const list = auto || featured ? THEMES.slice(0, 8) : [cur, ...THEMES.slice(0, 7)];
   const a = document.createElement("button"); a.type = "button"; a.className = "theme-opt"; a.setAttribute("aria-pressed", String(auto));
-  a.innerHTML = `<div class="auto-tile">${ic("sparkles", "icon")}<b>${esc(tr("Auto"))}</b></div><span>${esc(tr("Fits your topic"))}</span>`;
+  a.innerHTML = `<div class="auto-tile"><b>${esc(tr("Auto"))}</b></div><span>${esc(tr("Fits your topic"))}</span>`;
   a.onclick = () => { form.theme = "auto"; renderThemes(); };
   box.append(a);
   list.forEach((t) => {
@@ -192,8 +192,9 @@ function renderThemes() {
   });
   $("#thPrev1").classList.toggle("hidden", !featured); $("#thPrev2").classList.toggle("hidden", !featured);
   $("#thPrevMini").classList.toggle("hidden", featured);
+  document.querySelector(".theme-preview .row2").classList.toggle("hidden", !featured);
   if (featured) { $("#thPrev1").src = `/themes/${cur.key}-1.jpg`; $("#thPrev2").src = `/themes/${cur.key}-2.jpg`; }
-  else if (auto) $("#thPrevMini").innerHTML = `<div class="auto-prev">${ic("sparkles", "icon icon-lg")}<b>${esc(tr("A theme picked for your topic"))}</b><span class="small muted">${esc(tr("A bakery gets warm colours, a lesson gets a classroom look, a bank pitch gets calm blues. Change it any time in the editor."))}</span></div>`;
+  else if (auto) $("#thPrevMini").innerHTML = `<div class="auto-prev"><span class="section-title">${esc(tr("Auto"))}</span><b>${esc(tr("A theme picked for your topic"))}</b><span class="small muted">${esc(tr("A bakery gets warm colours, a lesson gets a classroom look, a bank pitch gets calm blues. Change it any time in the editor."))}</span></div>`;
   else $("#thPrevMini").innerHTML = miniSlide(cur, $("#topic").value.trim().slice(0, 40) || "Your presentation");
   $("#themeName").textContent = auto ? tr("Auto") : cur.name;
   paintEdTheme();
@@ -512,6 +513,7 @@ const LOOKS = { bullets: 3, icon_grid: 2, stats: 2, title: 2, process: 2, timeli
 function currentLook(i) {
   const s = ED.deck.slides[i], n = LOOKS[s.layout] || 1;
   if (s.variant >= 0) return s.variant % n;
+  if (s.layout === "title" && ["clean", "rule"].includes((themeOf(ED.deck.theme) || {}).style)) return 0;
   if (s.layout === "title") return [...ED.deck.theme].reduce((a, c) => a + c.charCodeAt(0), 0) % n;
   return ED.deck.slides.slice(0, i).filter((x) => x.layout === s.layout).length % n;
 }

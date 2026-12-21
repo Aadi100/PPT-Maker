@@ -25,7 +25,7 @@ from .textfit import fit, has_urdu
 from .themes import Theme, get_theme
 
 W, H = 13.333, 7.5
-MARGIN = 0.7
+MARGIN = 0.8
 TITLE_Y, TITLE_H = 0.45, 1.1
 BODY_Y = 1.75
 BODY_BOTTOM = 6.75
@@ -96,7 +96,7 @@ class Renderer:
             sh.line.fill.background()
         sh.shadow.inherit = False
         if shape == MSO_SHAPE.ROUNDED_RECTANGLE:
-            sh.adjustments[0] = min(0.5, 0.12 / max(0.1, min(w, h)))
+            sh.adjustments[0] = min(0.5, 0.16 / max(0.1, min(w, h)))
         return sh
 
     def font_for(self, text: str, heading: bool) -> str:
@@ -238,6 +238,8 @@ class Renderer:
         if sl.variant >= 0:
             return sl.variant % n
         if layout == "title":     # the cover look follows the theme (the editor uses the same rule)
+            if self.t.style in ("clean", "rule"):
+                return 0          # signature themes: the cover with the colour panel
             return sum(ord(c) for c in self.deck.theme) % n
         # the k-th slide of a layout gets look k: a deck never shows the same look twice in a row
         idx = next((i for i, x in enumerate(self.deck.slides) if x is sl), 0)
@@ -283,7 +285,18 @@ class Renderer:
     def decorate(self, s, sl: Slide):
         t = self.t
         st = t.style
-        if st == "bar":
+        if st == "clean":     # a short accent bar over the title, nothing else
+            self.rect(s, MARGIN + 0.08, TITLE_Y - 0.06, 0.5, 0.06, t.accent)
+        elif st == "rule":    # a hairline under the title area, like a printed report
+            from pptx.enum.shapes import MSO_CONNECTOR
+            ln = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(MARGIN), Inches(TITLE_Y + TITLE_H + 0.08),
+                                        Inches(W - MARGIN), Inches(TITLE_Y + TITLE_H + 0.08))
+            ln.line.color.rgb = rgb(mix(t.text, t.bg, 0.75))
+            ln.line.width = Pt(0.75)
+            stl = ln._element.find(qn("p:style"))
+            if stl is not None:
+                ln._element.remove(stl)
+        elif st == "bar":
             self.rect(s, 0, 0, 0.18, H, t.primary)
         elif st == "band":
             self.rect(s, 0, 0, W, 0.16, t.primary)
@@ -358,7 +371,7 @@ class Renderer:
 
     def title(self, s, sl: Slide, w=None, color=None):
         w = w or (W - 2 * MARGIN)
-        self.text(s, MARGIN, TITLE_Y, w, TITLE_H, sl.title, max_pt=36, min_pt=22, bold=True, heading=True,
+        self.text(s, MARGIN, TITLE_Y, w, TITLE_H, sl.title, max_pt=40, min_pt=22, bold=True, heading=True,
                   color=color or (self.t.primary if not self.t.dark else self.t.text), anchor=MSO_ANCHOR.MIDDLE,
                   spacing=1.0)
 
@@ -378,18 +391,41 @@ class Renderer:
             self.rect(s, px + 0.9, 1.1, 3.2, 3.2, mix(sb, readable_on(sb), 0.18), MSO_SHAPE.OVAL, alpha=0.6)
             self.rect(s, px + 2.4, 3.6, 2.2, 2.2, mix(sb, t.accent2, 0.55), MSO_SHAPE.OVAL, alpha=0.7)
             tw = px - MARGIN - 0.5
-        self.rect(s, MARGIN, 2.35, 1.2, 0.09, t.accent)
-        self.text(s, MARGIN, 2.6, tw, 2.2, sl.title or self.deck.title, max_pt=54 if not closing else 60,
-                  min_pt=28, bold=True, heading=True, color=t.primary if not t.dark else t.text,
-                  anchor=MSO_ANCHOR.TOP, spacing=0.95)
+        modern = t.style in ("clean", "rule")
+        if modern and not has_img and not split and not closing:
+            # no photo: a colour panel holds the right side, so the cover never looks half empty
+            px, pw = W * 0.6, W * 0.4 - MARGIN
+            panel = self.rect(s, px, 0.8, pw, H - 1.9, t.accent, MSO_SHAPE.ROUNDED_RECTANGLE)
+            panel.fill.gradient()
+            panel.fill.gradient_angle = 50
+            st = panel.fill.gradient_stops
+            st[0].color.rgb, st[0].position = rgb(mix(t.accent, t.bg, 0.15)), 0.0
+            st[1].color.rgb, st[1].position = rgb(mix(t.accent2, t.bg, 0.35)), 1.0
+            self.rect(s, px + pw - 2.3, H - 1.1 - 2.3 - 0.35, 2.3, 2.3, readable_on(t.accent), MSO_SHAPE.OVAL,
+                      alpha=0.14)
+            tw = px - MARGIN - 0.5
+        self.rect(s, MARGIN, 2.0 if modern else 2.35, 0.7 if modern else 1.2, 0.08, t.accent)
+        self.text(s, MARGIN, 2.25 if modern else 2.6, tw, 2.5 if modern else 2.2, sl.title or self.deck.title,
+                  max_pt=(60 if modern else 54) if not closing else 64, min_pt=28, bold=True, heading=True,
+                  color=t.primary if not t.dark else t.text, anchor=MSO_ANCHOR.TOP, spacing=0.92)
         sub = sl.subtitle or (self.deck.subtitle if not closing else "")
         if sub:
-            self.text(s, MARGIN, 4.85, tw, 1.0, sub, max_pt=22, min_pt=14, color=t.muted)
+            self.text(s, MARGIN, 4.85, tw, 1.0, sub, max_pt=24, min_pt=14, color=t.muted)
         if not closing:
             self.logo(s, MARGIN, 0.75, min(2.6, tw), 0.75, on_dark=t.dark)
             meta = " · ".join(x for x in [self.deck.author, _dt.date.today().strftime("%B %Y")] if x)
+            if modern:
+                from pptx.enum.shapes import MSO_CONNECTOR
+                rw = tw
+                ln = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(self.X(MARGIN, rw)), Inches(6.05),
+                                            Inches(self.X(MARGIN, rw) + rw), Inches(6.05))
+                ln.line.color.rgb = rgb(mix(t.text, t.bg, 0.7))
+                ln.line.width = Pt(0.75)
+                stl = ln._element.find(qn("p:style"))
+                if stl is not None:
+                    ln._element.remove(stl)
             self.text(s, MARGIN, 6.2, tw, 0.4, meta, size=12, color=t.muted)
-        if (t.style == "corner" or not has_img) and not split:
+        if t.style == "corner" and not split:
             self.rect(s, W - 2.2, H - 2.2, 3.4, 3.4, t.accent, MSO_SHAPE.OVAL, alpha=0.15)
             self.rect(s, W - 3.0, H - 1.2, 0.7, 0.7, t.accent2, MSO_SHAPE.OVAL, alpha=0.45)
         if self.deck.watermark:
@@ -409,8 +445,9 @@ class Renderer:
         meta = " · ".join(x for x in [self.deck.author, _dt.date.today().strftime("%B %Y")] if x)
         self.text(s, 1.6, 6.0, tw, 0.4, meta, size=12, color=t.muted, align=PP_ALIGN.CENTER)
         self.logo(s, (W - 2.2) / 2, 0.7, 2.2, 0.7, on_dark=t.dark)
-        self.rect(s, -1.2, H - 1.6, 3.0, 3.0, t.accent, MSO_SHAPE.OVAL, alpha=0.12, mirror=False)
-        self.rect(s, W - 1.6, -1.2, 3.0, 3.0, t.accent2, MSO_SHAPE.OVAL, alpha=0.12, mirror=False)
+        if t.style not in ("clean", "rule", "minimal"):
+            self.rect(s, -1.2, H - 1.6, 3.0, 3.0, t.accent, MSO_SHAPE.OVAL, alpha=0.12, mirror=False)
+            self.rect(s, W - 1.6, -1.2, 3.0, 3.0, t.accent2, MSO_SHAPE.OVAL, alpha=0.12, mirror=False)
         if self.deck.watermark:
             self.text(s, MARGIN, H - 0.5, 6, 0.35, WATERMARK, size=9, color=t.muted)
         return s
@@ -647,9 +684,10 @@ class Renderer:
                 it.text for it in items) else 0.3
             ch = min(ch_max, max(1.5, 1.05 + need))
         else:
-            need = max(self.measure(it.text, cw - 0.6, ch_max - 2.4, 19, 11)[1] for it in items) if any(
+            need = max(self.measure(it.text, cw - 0.6, ch_max - 2.4, 20, 12)[1] for it in items) if any(
                 it.text for it in items) else 0.3
-            ch = min(ch_max, max(2.6, 2.35 + need))
+            # one row of cards fills most of the slide, like a designed layout, not a strip at the top
+            ch = min(ch_max, max(3.3 if rows == 1 else 2.6, 2.5 + need))
         y_start = BODY_Y + (avail - (ch * rows + gap * (rows - 1))) * 0.35
         for i, it in enumerate(items):
             r, c = divmod(i, cols)
@@ -664,10 +702,10 @@ class Renderer:
                           color=self.t.primary if not self.t.dark else self.t.text)
                 self.text(s, tx, y + 0.85, tw, ch - 1.05, it.text, max_pt=19, min_pt=11, color=self.t.muted)
             else:
-                self.icon(s, it.icon or it.title, x + 0.35, y + 0.35, ic, circle=mix(self.t.accent, self.t.surface, 0.8))
-                self.text(s, x + 0.3, y + 1.5, cw - 0.6, 0.7, it.title, max_pt=22, min_pt=14, bold=True,
+                self.icon(s, it.icon or it.title, x + 0.35, y + 0.4, ic, circle=mix(self.t.accent, self.t.surface, 0.8))
+                self.text(s, x + 0.3, y + 1.55, cw - 0.6, 0.7, it.title, max_pt=24, min_pt=14, bold=True,
                           heading=True, color=self.t.primary if not self.t.dark else self.t.text)
-                self.text(s, x + 0.3, y + 2.2, cw - 0.6, ch - 2.4, it.text, max_pt=19, min_pt=11,
+                self.text(s, x + 0.3, y + 2.25, cw - 0.6, ch - 2.4, it.text, max_pt=20, min_pt=12,
                           color=self.t.muted)
         return s
 

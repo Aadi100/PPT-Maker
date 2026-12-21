@@ -423,6 +423,18 @@ TONE_MOODS = {"professional": "business", "friendly": "creative", "academic": "a
               "persuasive": "bold", "simple": "minimal"}
 
 
+# the hand-made signature themes (app/themes.py) and what each suits; Auto prefers them
+SIGNATURE_MOODS = {
+    "studio": ("neutral", "minimal tech business"), "editorial": ("orange", "academic creative warm"),
+    "corporate": ("blue", "business finance"), "neon": ("purple", "tech bold"),
+    "pastel": ("purple", "pastel creative education"), "launch": ("orange", "bold tech business"),
+    "noir": ("yellow", "luxury"), "scholar": ("blue", "academic education"), "sage": ("green", "nature calm health"),
+    "ocean": ("blue", "fresh tech"), "playground": ("yellow", "education creative"),
+    "clinic": ("teal", "health calm"), "terracotta": ("brown", "warm earthy"), "swiss": ("red", "minimal bold"),
+    "sabz": ("green", "pakistan nature"),
+}
+
+
 def auto_pick(topic: str, audience: str = "", tone: str = "") -> str:
     """A gallery theme that suits the deck's topic, audience and tone. Topic words count double, the tone
     once; among the best matches the topic itself decides, so the same topic always gets the same theme."""
@@ -431,6 +443,17 @@ def auto_pick(topic: str, audience: str = "", tone: str = "") -> str:
     moods = [MOOD_WORDS[w] for w in words if w in MOOD_WORDS and w not in AUTO_SKIP]
     colors = {COLOR_WORDS[w] for w in words if w in COLOR_WORDS}
     tone_mood = TONE_MOODS.get(tone, "")
+    h = int(hashlib.sha1((topic or "").strip().lower().encode()).hexdigest(), 16)
+
+    def score_of(family, mood_str):
+        m = set(mood_str.split())
+        return sum((1 if x == "business" else 2) for x in moods if x in m) + 3 * (family in colors) \
+            + 0.5 * (tone_mood in m)
+    sig = [(score_of(f, ms), k) for k, (f, ms) in SIGNATURE_MOODS.items()]
+    top = max(sc for sc, _ in sig)
+    if top >= 1.5 or not (moods or colors):
+        pool = sorted(k for sc, k in sig if sc == top) if top > 0 else ["studio", "corporate", "editorial", "ocean"]
+        return pool[h % len(pool)]
     scored = []
     for slug, _, family, mood_str, *_ in SEEDS:
         m = set(mood_str.split())
@@ -439,7 +462,6 @@ def auto_pick(topic: str, audience: str = "", tone: str = "") -> str:
         scored.append((score, slug))
     best = max(sc for sc, _ in scored)
     pool = sorted(slug for sc, slug in scored if sc == best and sc > 0) or ["indigo", "navy", "slate", "teal"]
-    h = int(hashlib.sha1((topic or "").strip().lower().encode()).hexdigest(), 16)
     slug = pool[h % len(pool)]
     mode = "d" if (h // 7) % 3 == 0 else "l"      # two in three decks are light: easier to print and project
     font, style, bg, card = _pick(slug, mode, (h // 21) % PER_SET)

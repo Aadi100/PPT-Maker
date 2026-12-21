@@ -20,7 +20,8 @@ METRIC_TWIN = {"calibri": "Carlito", "cambria": "Caladea", "arial": "Liberation 
                # no free metric twins for these: use a font at least as wide, so text never overflows
                "verdana": "DejaVu Sans", "trebuchet ms": "DejaVu Sans", "century gothic": "DejaVu Sans",
                "candara": "Carlito", "corbel": "Carlito", "constantia": "Caladea", "rockwell": "DejaVu Serif",
-               "franklin gothic medium": "Liberation Sans", "aptos": "Inter", "aptos display": "Inter"}
+               "franklin gothic medium": "Liberation Sans", "aptos": "Inter", "aptos display": "Inter",
+               "segoe ui semibold": "DejaVu Sans", "bahnschrift": "Liberation Sans"}
 WINDOWS_FONTS = {"calibri": ("calibri.ttf", "calibrib.ttf"), "cambria": ("cambria.ttc", "cambriab.ttf"),
                  "arial": ("arial.ttf", "arialbd.ttf"), "times new roman": ("times.ttf", "timesbd.ttf"),
                  "georgia": ("georgia.ttf", "georgiab.ttf"), "segoe ui": ("segoeui.ttf", "segoeuib.ttf"),
@@ -28,7 +29,8 @@ WINDOWS_FONTS = {"calibri": ("calibri.ttf", "calibrib.ttf"), "cambria": ("cambri
                  "century gothic": ("GOTHIC.TTF", "GOTHICB.TTF"), "constantia": ("constan.ttf", "constanb.ttf"),
                  "corbel": ("corbel.ttf", "corbelb.ttf"), "candara": ("Candara.ttf", "Candarab.ttf"),
                  "franklin gothic medium": ("framd.ttf", "framd.ttf"), "rockwell": ("ROCK.TTF", "ROCKB.TTF"),
-                 "aptos": ("aptos.ttf", "aptos-bold.ttf"), "aptos display": ("aptos-display.ttf", "aptos-display-bold.ttf")}
+                 "aptos": ("aptos.ttf", "aptos-bold.ttf"), "segoe ui semibold": ("seguisb.ttf", "segoeuib.ttf"),
+                 "bahnschrift": ("bahnschrift.ttf", "bahnschrift.ttf"), "aptos display": ("aptos-display.ttf", "aptos-display-bold.ttf")}
 URDU_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]")
 
 
