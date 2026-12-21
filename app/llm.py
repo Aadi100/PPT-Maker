@@ -1,6 +1,6 @@
 """Pluggable AI text providers. Each one takes a system prompt and a user prompt and returns JSON.
 
-- gemini: Google's Gemini API (default model gemini-3.5-flash-lite)
+- gemini: Google's Gemini API (default model gemini-flash-latest: always Google's newest Flash)
 - openai: any OpenAI-compatible chat API (OpenAI, OpenRouter, Groq, DeepSeek, a local Ollama or llama.cpp)
 - mock:   no network, no key; builds a sensible deck from the topic or the document itself. Used by tests,
           and good enough to demo the app before you add a key.
@@ -20,6 +20,9 @@ from .config import Settings
 
 # USD per 1M tokens (input, output). Override with RS_PRICE_IN / RS_PRICE_OUT.
 PRICES = {
+    "gemini-flash-latest": (0.75, 3.75),        # alias; priced as gemini-3.8-flash (Dec 2026)
+    "gemini-flash-lite-latest": (0.30, 2.50),   # alias; priced as gemini-3.5-flash-lite
+    "gemini-3.8-flash": (0.75, 3.75),
     "gemini-3.5-flash-lite": (0.30, 2.50),
     "gemini-3.6-flash": (0.50, 3.00),
     "gemini-2.5-flash-lite": (0.10, 0.40),
@@ -29,7 +32,7 @@ PRICES = {
 }
 
 
-DEFAULT_GEMINI = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI = "gemini-flash-latest"
 
 
 @dataclass
@@ -87,7 +90,12 @@ class Provider:
         pout = os.environ.get("RS_PRICE_OUT")
         if pin and pout:
             return float(pin), float(pout)
-        return PRICES.get(self.model, (0.0, 0.0))
+        # the version Google actually served comes first ("gemini-3.8-flash-001" -> "gemini-3.8-flash")
+        for name in (getattr(self, "served", ""), self.model):
+            best = max((k for k in PRICES if name and name.startswith(k)), key=len, default=None)
+            if best:
+                return PRICES[best]
+        return (0.0, 0.0)
 
     def _usage(self, tin: int, tout: int) -> Usage:
         pin, pout = self._price()
@@ -120,7 +128,9 @@ class GeminiProvider(Provider):
         if not settings.gemini_api_key:
             raise LLMError("GEMINI_API_KEY is not set")
         self.model = settings.gemini_model
-        self.gen3 = bool(re.match(r"gemini-([3-9]|\d{2,})", self.model))
+        # "-latest" aliases follow Google's newest Flash, which is a Gemini 3 model or later
+        self.gen3 = bool(re.match(r"gemini-([3-9]|\d{2,})", self.model)) or self.model.endswith("-latest")
+        self.served = ""          # the model version Google actually answered with
         self.thinking = os.environ.get("RS_GEMINI_THINKING", "minimal").strip().lower()
         if self.thinking in ("", "off", "none", "default"):
             self.thinking = ""
@@ -160,6 +170,7 @@ class GeminiProvider(Provider):
             text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         except (KeyError, IndexError):
             raise LLMError(f"gemini returned no text: {str(data)[:300]}")
+        self.served = data.get("modelVersion") or self.served
         um = data.get("usageMetadata", {})
         out_tokens = um.get("candidatesTokenCount", 0) + um.get("thoughtsTokenCount", 0)
         return text, self._usage(um.get("promptTokenCount", 0), out_tokens)

@@ -36,16 +36,20 @@ def test_gemini_request_shape_and_cost(settings, monkeypatch):
     def fake_post(url, json=None, headers=None, timeout=None):
         seen.update(url=url, body=json, headers=headers)
         return FakeResp({"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}],
+                         "modelVersion": "gemini-3.8-flash-001",
                          "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 2000}})
     monkeypatch.setattr(httpx, "post", fake_post)
     data, usage = GeminiProvider(settings).json("sys", "hello")
     assert data == {"ok": True}
-    assert "gemini-3.5-flash-lite:generateContent" in seen["url"]
+    assert "gemini-flash-latest:generateContent" in seen["url"]
     assert seen["headers"]["x-goog-api-key"] == "k"
     gc = seen["body"]["generationConfig"]
     assert gc["responseMimeType"] == "application/json" and "temperature" not in gc
     assert gc["thinkingConfig"] == {"thinkingLevel": "minimal"}
-    assert usage.cost_usd == pytest.approx((1000 * 0.30 + 2000 * 2.50) / 1e6)
+    assert usage.cost_usd == pytest.approx((1000 * 0.75 + 2000 * 3.75) / 1e6)
+    settings.gemini_model = "gemini-3.5-flash-lite"
+    _, usage = GeminiProvider(settings).json("sys", "hello")       # priced by the version Google served
+    assert usage.cost_usd == pytest.approx((1000 * 0.75 + 2000 * 3.75) / 1e6)
 
 
 def test_gemini_old_model_and_thinking_fallbacks(settings, monkeypatch):
