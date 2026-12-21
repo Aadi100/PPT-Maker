@@ -375,6 +375,7 @@ function select(i) {
 }
 function renderInspector() {
   const s = ED.deck.slides[ED.cur];
+  $("#lookBtn").classList.toggle("hidden", !LOOKS[s.layout]);
   $("#layout").innerHTML = Object.entries(LAYOUTS).map(([k, v]) => `<option value="${k}" ${k === s.layout ? "selected" : ""}>${v}</option>`).join("");
   $("#sTitle").value = s.title; $("#notes").value = s.notes || ""; $("#imgQuery").value = s.image_query || "";
   $("#sTitle").dir = $("#notes").dir = ED.deck.language === "ur" ? "rtl" : "auto";
@@ -497,8 +498,21 @@ $("#layout").addEventListener("change", (e) => {
   const s = ED.deck.slides[ED.cur], nl = e.target.value;
   if (ITEM_LAYOUTS.includes(nl) && !s.items.length && s.bullets.length) s.items = s.bullets.map((b) => ({ title: b.split(" ").slice(0, 4).join(" "), text: b, icon: b, value: "" }));
   if (!ITEM_LAYOUTS.includes(nl) && !s.bullets.length && s.items.length) s.bullets = s.items.map((x) => x.title + (x.text ? ": " + x.text : ""));
-  s.layout = nl; commit(false);
+  s.layout = nl; s.variant = -1; commit(false);
 });
+/* layouts with more than one look; the server picks one when variant is -1 (same rule as here) */
+const LOOKS = { bullets: 3, icon_grid: 2, stats: 2, title: 2 };
+function currentLook(i) {
+  const s = ED.deck.slides[i], n = LOOKS[s.layout] || 1;
+  if (s.variant >= 0) return s.variant % n;
+  if (s.layout === "title") return [...ED.deck.theme].reduce((a, c) => a + c.charCodeAt(0), 0) % n;
+  return ED.deck.slides.slice(0, i).filter((x) => x.layout === s.layout).length % n;
+}
+$("#lookBtn").onclick = () => {
+  const s = ED.deck.slides[ED.cur], n = LOOKS[s.layout] || 1, cur = currentLook(ED.cur);
+  s.variant = (cur + 1) % n;
+  commit(); toast(tr("Look {a} of {b}", { a: s.variant + 1, b: n }));
+};
 $("#sUp").onclick = () => { const a = ED.deck.slides, i = ED.cur; if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; ED.cur--; commit(); } };
 $("#sDown").onclick = () => { const a = ED.deck.slides, i = ED.cur; if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; ED.cur++; commit(); } };
 $("#sDup").onclick = () => { ED.deck.slides.splice(ED.cur + 1, 0, JSON.parse(JSON.stringify(ED.deck.slides[ED.cur]))); ED.cur++; commit(); };

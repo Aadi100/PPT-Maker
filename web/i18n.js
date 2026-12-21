@@ -29,6 +29,7 @@ const UR = {
   "Finding a free-to-use video clip…": "مفت ویڈیو کلپ ڈھونڈ رہے ہیں…", "Removing the video clip…": "ویڈیو کلپ ہٹا رہے ہیں…",
   "Video clip by {c}, {l}.": "ویڈیو کلپ: {c}، {l}۔", "Search, e.g. city traffic": "تلاش کریں، مثلاً شہر کی ٹریفک",
   "Credited in the deck.": "پریزنٹیشن میں حوالہ دیا گیا ہے۔",
+  "Change look": "انداز بدلیں", "Try another look for this layout": "اس ترتیب کا کوئی اور انداز آزمائیں", "Look {a} of {b}": "انداز {a} از {b}",
   // app bar and navigation
   "Create": "بنائیں", "My decks": "میری پریزنٹیشنز", "Pricing": "قیمتیں", "Account": "اکاؤنٹ", "Log in": "لاگ اِن", "Log out": "لاگ آؤٹ",
   "Your plan and usage": "آپ کا پلان اور استعمال", "Switch light or dark mode": "روشن یا گہرا انداز", "Free": "مفت", "Pro": "پرو", "Max": "میکس",

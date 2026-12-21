@@ -183,3 +183,20 @@ def test_theme_gallery_api(settings):
     t = c.post("/api/themes/custom", json={"primary": "#0F766E", "style": "dots"}).json()
     assert t["key"].startswith("x-") and c.get("/api/themes/info", params={"key": t["key"]}).status_code == 200
     assert c.post("/api/themes/custom", json={"primary": "blue"}).status_code == 400
+
+
+def test_repeated_layouts_get_different_looks(tmp_path):
+    from app.models import Item
+    b = ["One point here", "Two points here", "Three points here"]
+    deck = Deck(id="v", title="Looks", theme="radixyn", slides=[
+        Slide(layout="bullets", title="A", bullets=b), Slide(layout="bullets", title="B", bullets=b),
+        Slide(layout="bullets", title="C", bullets=b),
+        Slide(layout="stats", title="D", items=[Item(value="1", title="x"), Item(value="2", title="y")]),
+        Slide(layout="stats", title="E", items=[Item(value="1", title="x"), Item(value="2", title="y")]),
+        Slide(layout="icon_grid", title="F", items=[Item(title="a"), Item(title="b"), Item(title="c")]),
+        Slide(layout="icon_grid", title="G", items=[Item(title="a"), Item(title="b"), Item(title="c")], variant=0)])
+    prs = Presentation(str(render_pptx(deck, tmp_path, tmp_path / "c", tmp_path / "v.pptx")))
+    shapes = [len(s.shapes) for s in prs.slides]
+    assert len(set(shapes[0:3])) == 3            # three different bullet looks
+    assert shapes[3] != shapes[4]                # two stats looks
+    assert shapes[5] == shapes[6]                # variant 0 pinned: same look as the first grid

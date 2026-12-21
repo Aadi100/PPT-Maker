@@ -104,6 +104,7 @@ class Slide(BaseModel):
     image_query: str = ""
     image: Optional[ImageRef] = None
     video: Optional[VideoRef] = None
+    variant: int = -1    # which look of the layout; -1 picks one so repeated layouts don't look the same
     icon: str = ""
     notes: str = ""
 

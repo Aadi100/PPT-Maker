@@ -24,6 +24,10 @@ outline, and get a real, editable PowerPoint (.pptx) with speaker notes and a ma
   checked for readable contrast. The gallery has search, colour and light/dark filters, "Describe it" (type
   "dark green and gold, elegant" or "sabz aur sunehra"), "Build your own" (pick colours, or take them from your
   logo) and saved favourites. A theme key describes the whole theme, so nothing extra is stored.
+- **Slides that don't all look alike.** Common layouts have more than one look: points as a list beside an
+  icon, as numbered cards, or beside a colour panel; card grids or an icon list; number cards or a colour band;
+  a left-aligned or centered cover. When a layout repeats, the next slide gets the next look automatically, and
+  "Change look" in the editor cycles through them.
 - **Pictures and video clips added for you, licensed only.** Photos come from every free library that is set
   up: Openverse and Wikimedia Commons (no key, CC0, public domain and CC BY only), plus Pexels, Unsplash and
   Pixabay with free keys. If one library fails, the next one is tried. Short stock clips from Pexels or Pixabay

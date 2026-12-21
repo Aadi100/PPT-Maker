@@ -230,6 +230,20 @@ class Renderer:
                           align=PP_ALIGN.RIGHT if not self.rtl else PP_ALIGN.LEFT)
         return True
 
+    # ---------- layout variants ----------
+    VARIANTS = {"bullets": 3, "icon_grid": 2, "stats": 2, "title": 2}
+
+    def var(self, sl: Slide, layout: str) -> int:
+        n = self.VARIANTS.get(layout, 1)
+        if sl.variant >= 0:
+            return sl.variant % n
+        if layout == "title":     # the cover look follows the theme (the editor uses the same rule)
+            return sum(ord(c) for c in self.deck.theme) % n
+        # the k-th slide of a layout gets look k: a deck never shows the same look twice in a row
+        k = sum(1 for x in self.deck.slides[:self.deck.slides.index(sl)] if x.layout == sl.layout) \
+            if sl in self.deck.slides else 0
+        return k % n
+
     # ---------- frame ----------
     @property
     def strong_bg(self) -> str:
@@ -355,6 +369,8 @@ class Renderer:
         has_img = self.image(sl, s, W * 0.55, 0, W * 0.45, H, caption=True) if not closing else False
         tw = (W * 0.55 - MARGIN - 0.4) if has_img else (W - 2 * MARGIN - 1.0)
         split = not has_img and t.style in ("edge", "stripe", "dots")
+        if not has_img and not split and not closing and self.var(sl, "title") == 1:
+            return self._cover_centered(s, sl)
         if split:   # a colour panel on the cover instead of a photo
             px = W * 0.64
             sb = self.strong_bg
@@ -380,6 +396,25 @@ class Renderer:
             self.text(s, MARGIN, H - 0.5, 6, 0.35, WATERMARK, size=9, color=t.muted)
         return s
 
+    def _cover_centered(self, s, sl: Slide):
+        t = self.t
+        tw = W - 2 * 1.6
+        self.rect(s, (W - 1.2) / 2, 2.05, 1.2, 0.09, t.accent, mirror=False)
+        self.text(s, 1.6, 2.35, tw, 2.2, sl.title or self.deck.title, max_pt=56, min_pt=28, bold=True, heading=True,
+                  color=t.primary if not t.dark else t.text, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE,
+                  spacing=0.95)
+        sub = sl.subtitle or self.deck.subtitle
+        if sub:
+            self.text(s, 1.6, 4.7, tw, 0.9, sub, max_pt=22, min_pt=14, color=t.muted, align=PP_ALIGN.CENTER)
+        meta = " · ".join(x for x in [self.deck.author, _dt.date.today().strftime("%B %Y")] if x)
+        self.text(s, 1.6, 6.0, tw, 0.4, meta, size=12, color=t.muted, align=PP_ALIGN.CENTER)
+        self.logo(s, (W - 2.2) / 2, 0.7, 2.2, 0.7, on_dark=t.dark)
+        self.rect(s, -1.2, H - 1.6, 3.0, 3.0, t.accent, MSO_SHAPE.OVAL, alpha=0.12, mirror=False)
+        self.rect(s, W - 1.6, -1.2, 3.0, 3.0, t.accent2, MSO_SHAPE.OVAL, alpha=0.12, mirror=False)
+        if self.deck.watermark:
+            self.text(s, MARGIN, H - 0.5, 6, 0.35, WATERMARK, size=9, color=t.muted)
+        return s
+
     def l_section(self, sl: Slide):
         t = self.t
         s = self.new_slide(dark_bg=True)
@@ -399,6 +434,11 @@ class Renderer:
         s = self.new_slide()
         self.decorate(s, sl)
         chars = sum(len(b) for b in sl.bullets)
+        v = self.var(sl, "bullets") if sl.layout == "bullets" else 0
+        if not numbered and 2 <= len(sl.bullets) <= 6 and chars <= 480 and v == 1:
+            return self._bullets_cards(s, sl)
+        if not numbered and 1 <= len(sl.bullets) <= 5 and chars <= 420 and v == 2:
+            return self._bullets_panel(s, sl)
         if not numbered and 1 <= len(sl.bullets) <= 5 and chars <= 420:
             # side panel with a large icon keeps short slides from looking empty
             pw = W * 0.34
@@ -421,6 +461,48 @@ class Renderer:
         self.title(s, sl, w=W - 2 * MARGIN - icon_w)
         self.text(s, MARGIN, BODY_Y + 0.1, W - 2 * MARGIN - 0.5, BODY_BOTTOM - BODY_Y - 0.1, sl.bullets,
                   max_pt=26, min_pt=14, bullets=not numbered, numbered=numbered, gap=0.55)
+        return s
+
+    def _bullets_cards(self, s, sl: Slide):
+        """Each point in its own numbered card, two columns."""
+        t = self.t
+        self.title(s, sl)
+        items = sl.bullets[:6]
+        n = len(items)
+        cols = 2 if n > 3 else 1
+        rows = (n + cols - 1) // cols
+        gap = 0.3
+        cw = (W - 2 * MARGIN - gap * (cols - 1)) / cols
+        avail = BODY_BOTTOM - BODY_Y
+        ch = min(1.45, (avail - gap * (rows - 1)) / rows)
+        y0 = BODY_Y + (avail - (ch * rows + gap * (rows - 1))) * 0.3
+        nums = [t.primary, t.accent, t.accent2]
+        for i, b in enumerate(items):
+            r, c = (i % rows, i // rows) if cols == 2 else (i, 0)
+            x, y = MARGIN + c * (cw + gap), y0 + r * (ch + gap)
+            self.card(s, x, y, cw, ch)
+            col = nums[i % 3] if not t.dark else t.accent
+            self.text(s, x + 0.25, y, 0.9, ch, f"{i + 1:02d}", max_pt=30, min_pt=16, bold=True, heading=True,
+                      color=col, anchor=MSO_ANCHOR.MIDDLE)
+            self.text(s, x + 1.15, y + 0.12, cw - 1.4, ch - 0.24, b, max_pt=20, min_pt=12,
+                      anchor=MSO_ANCHOR.MIDDLE)
+        return s
+
+    def _bullets_panel(self, s, sl: Slide):
+        """The title on a strong colour panel, the points beside it."""
+        t = self.t
+        pw = W * 0.36
+        sb = self.strong_bg
+        fg = readable_on(sb)
+        self.rect(s, 0, 0, pw, H, sb)
+        self.rect(s, MARGIN, 1.6, 0.9, 0.08, fg if t.dark else t.accent)
+        self.text(s, MARGIN, 1.85, pw - MARGIN - 0.45, 3.4, sl.title, max_pt=36, min_pt=20, bold=True,
+                  heading=True, color=fg, spacing=1.0)
+        if sl.icon:
+            self.icon(s, sl.icon, MARGIN, H - 1.9, 0.9, color=fg)
+        x = pw + 0.6
+        self.text(s, x, 1.0, W - x - MARGIN, BODY_BOTTOM - 1.2, sl.bullets, max_pt=26, min_pt=14,
+                  bullets=True, gap=0.75, anchor=MSO_ANCHOR.MIDDLE)
         return s
 
     def l_agenda(self, sl: Slide):
@@ -548,6 +630,8 @@ class Renderer:
         if not items:
             return self.l_bullets(sl)
         n = len(items)
+        if self.var(sl, "icon_grid") == 1 and 2 <= n <= 4:
+            return self._icon_rows(s, items)
         cols = 3 if n in (3, 5, 6) else (2 if n in (2, 4) else n)
         rows = (n + cols - 1) // cols
         gap = 0.35
@@ -585,6 +669,33 @@ class Renderer:
                           color=self.t.muted)
         return s
 
+    def _icon_rows(self, s, items):
+        """Icon list: one row per item with a thin divider, no cards."""
+        t = self.t
+        n = len(items)
+        avail = BODY_BOTTOM - BODY_Y
+        rh = min(1.5, avail / n)
+        y0 = BODY_Y + (avail - rh * n) * 0.3
+        line = mix(t.muted, t.bg, 0.82)
+        for i, it in enumerate(items):
+            y = y0 + i * rh
+            ic = min(0.85, rh - 0.4)
+            self.icon(s, it.icon or it.title, MARGIN, y + (rh - ic) / 2, ic, circle=mix(t.accent, t.bg, 0.82))
+            self.text(s, MARGIN + ic + 0.35, y + 0.1, 3.6, rh - 0.2, it.title, max_pt=24, min_pt=13, bold=True,
+                      heading=True, color=t.primary if not t.dark else t.text, anchor=MSO_ANCHOR.MIDDLE)
+            self.text(s, MARGIN + ic + 4.2, y + 0.1, W - 2 * MARGIN - ic - 4.2, rh - 0.2, it.text, max_pt=20,
+                      min_pt=11, color=t.muted, anchor=MSO_ANCHOR.MIDDLE)
+            if i < n - 1:
+                from pptx.enum.shapes import MSO_CONNECTOR
+                ln = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(MARGIN), Inches(y + rh),
+                                            Inches(W - MARGIN), Inches(y + rh))
+                ln.line.color.rgb = rgb(line)
+                ln.line.width = Pt(0.75)
+                st = ln._element.find(qn("p:style"))
+                if st is not None:          # the default style adds a soft shadow to the line
+                    ln._element.remove(st)
+        return s
+
     def l_stats(self, sl: Slide):
         s = self.new_slide()
         self.decorate(s, sl)
@@ -593,6 +704,8 @@ class Renderer:
         if not items:
             return self.l_bullets(sl)
         n = len(items)
+        if self.var(sl, "stats") == 1:
+            return self._stats_band(s, items)
         gap = 0.35
         cw = (W - 2 * MARGIN - gap * (n - 1)) / n
         ch = 3.6 if any(it.text for it in items) else 3.0
@@ -609,6 +722,27 @@ class Renderer:
             if it.text:
                 self.text(s, x + 0.3, y + 2.55, cw - 0.5, ch - 2.7, it.text, max_pt=15, min_pt=10,
                           color=self.t.muted)
+        return s
+
+    def _stats_band(self, s, items):
+        """Big numbers on a full-width colour band, split by thin lines."""
+        sb = self.strong_bg
+        fg = readable_on(sb)
+        n = len(items)
+        bh = 3.4 if any(it.text for it in items) else 2.8
+        y = BODY_Y + (BODY_BOTTOM - BODY_Y - bh) / 2
+        self.rect(s, 0, y, W, bh, sb, mirror=False)
+        cw = (W - 2 * MARGIN) / n
+        for i, it in enumerate(items):
+            x = MARGIN + i * cw
+            if i:
+                self.rect(s, x, y + 0.45, 0.02, bh - 0.9, mix(fg, sb, 0.6))
+            self.text(s, x + 0.3, y + 0.3, cw - 0.6, 1.3, it.value or "—", max_pt=60, min_pt=24, bold=True,
+                      heading=True, color=fg, anchor=MSO_ANCHOR.MIDDLE)
+            self.text(s, x + 0.3, y + 1.65, cw - 0.6, 0.6, it.title, max_pt=20, min_pt=12, bold=True, color=fg)
+            if it.text:
+                self.text(s, x + 0.3, y + 2.25, cw - 0.6, bh - 2.45, it.text, max_pt=15, min_pt=10,
+                          color=mix(fg, sb, 0.25))
         return s
 
     def l_process(self, sl: Slide):
