@@ -23,7 +23,7 @@ def pptx_to_pdf(pptx: Path, out_pdf: Path, soffice: str = "soffice", timeout: in
         cmd = [soffice, f"-env:UserInstallation=file://{profile}", "--headless", "--norestore",
                "--convert-to", "pdf", "--outdir", tmp, str(pptx)]
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
             raise ExportError("PDF conversion timed out.")
         produced = Path(tmp) / (pptx.stem + ".pdf")

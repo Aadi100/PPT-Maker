@@ -318,7 +318,7 @@ def test_ai_quality_check_script_runs_offline(tmp_path, monkeypatch):
     r = subprocess.run([sys.executable, "scripts/ai_quality_check.py", "--allow-mock", "--only", "en_doc,ur_topic",
                         "--out", str(tmp_path / "rep")], cwd=root, env=env, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr[-800:]
-    rep = json.loads((tmp_path / "rep" / "report.json").read_text())
+    rep = json.loads((tmp_path / "rep" / "report.json").read_text(encoding="utf-8"))
     assert sorted(c["case"] for c in rep["cases"]) == ["en_doc", "ur_topic"] and rep["model"] == "offline mock"
     assert (tmp_path / "rep" / "en_doc.pptx").exists() and "Average quality score" in (tmp_path / "rep" / "report.md").read_text()
     r2 = subprocess.run([sys.executable, "scripts/ai_quality_check.py"], cwd=root, env=env, capture_output=True,

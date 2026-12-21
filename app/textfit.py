@@ -37,7 +37,7 @@ def font_file(family: str, bold: bool = False, urdu: bool = False) -> str | None
         try:
             style = ":style=Bold" if bold else ""
             out = subprocess.run(["fc-match", "-f", "%{file}", f"{twin}{style}"], capture_output=True,
-                                 text=True, timeout=5).stdout.strip()
+                                 text=True, encoding="utf-8", errors="replace", timeout=5).stdout.strip()
             if out and Path(out).exists():
                 return out
         except Exception:

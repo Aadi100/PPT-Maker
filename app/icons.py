@@ -35,8 +35,8 @@ ALIASES = {
 
 @functools.lru_cache(maxsize=1)
 def _data() -> tuple[dict, dict]:
-    nodes = json.loads((ASSETS / "icon-nodes.json").read_text())
-    tags = json.loads((ASSETS / "tags.json").read_text())
+    nodes = json.loads((ASSETS / "icon-nodes.json").read_text(encoding="utf-8"))
+    tags = json.loads((ASSETS / "tags.json").read_text(encoding="utf-8"))
     return nodes, tags
 
 

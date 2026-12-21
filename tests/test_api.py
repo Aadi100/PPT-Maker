@@ -309,7 +309,7 @@ def test_urdu_interface_files_served(client):
     assert '/i18n.js' in page and 'id="langBtn"' in page
     js = client.get("/i18n.js")
     assert js.status_code == 200 and "applyLang" in js.text and "بنائیں" in js.text
-    assert '/i18n.js' in (Path(__file__).parent.parent / "web" / "view.html").read_text()
+    assert '/i18n.js' in (Path(__file__).parent.parent / "web" / "view.html").read_text(encoding="utf-8")
 
 
 def test_templates_list_and_deck_from_template(client):
