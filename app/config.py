@@ -99,6 +99,8 @@ class Settings:
     max_parallel_jobs: int
     previews: bool
     # shared Radixyn accounts and billing
+    mongodb_uri: str
+    mongodb_name: str
     accounts_db: str
     cookie_domain: str
     paddle_webhook_secret: str
@@ -117,12 +119,9 @@ class Settings:
     plans: dict = field(default_factory=all_plans)
 
     @property
-    def db_path(self) -> Path:
-        return self.data_dir / "radixyn_slides.sqlite3"
-
-    @property
-    def accounts_db_path(self) -> str:
-        return self.accounts_db or str(self.data_dir / "accounts.db")
+    def accounts_db_name(self) -> str:
+        """The shared accounts database (a MongoDB database name). Same value in every Radixyn tool."""
+        return self.accounts_db or "radixyn_accounts"
 
     @property
     def decks_dir(self) -> Path:
@@ -159,6 +158,8 @@ def load_settings(env_file: Path | None = None) -> Settings:
         soffice_bin=os.environ.get("RS_SOFFICE", "") or find_soffice(),
         max_parallel_jobs=_int("RS_MAX_PARALLEL_JOBS", 2),
         previews=_bool("RS_PREVIEWS", True),
+        mongodb_uri=os.environ.get("MONGODB_URI") or _shared("MONGODB_URI") or "mongodb://localhost:27017",
+        mongodb_name=os.environ.get("RS_MONGODB_DB", "radixyn_slides"),
         accounts_db=_shared("ACCOUNTS_DB"),
         cookie_domain=_shared("COOKIE_DOMAIN"),
         paddle_webhook_secret=_shared("PADDLE_WEBHOOK_SECRET"),

@@ -205,7 +205,7 @@ def test_gumroad_ping_by_email(client, app):
 def test_one_account_across_radixyn_tools(client, app, settings):
     """An account made in another Radixyn tool (same database and secret) signs in here, with its plan."""
     from app.shared.accounts import Accounts as Shared
-    other_tool = Shared(settings.accounts_db_path, "test-secret")
+    other_tool = Shared(settings.mongodb_uri, settings.accounts_db_name, "test-secret")
     u = other_tool.signup("shared@x.co", "longpassword")
     other_tool.set_plan(u["id"], "pro", time.time() + 86400, "paddle")
     token = other_tool.make_token(u["id"])

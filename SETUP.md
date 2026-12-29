@@ -32,13 +32,14 @@ fc-match "Urdu Typesetting"                      # should print Noto Nastaliq Ur
 sudo -u radixyn cp .env.example .env
 sudo -u radixyn nano .env
 ```
-Fill in at least `RS_BASE_URL`, `RS_ADMIN_TOKEN`, `RS_DATA_DIR=/var/lib/radixyn-slides`, and the two shared
-settings `RADIXYN_ACCOUNTS_DB` and `RADIXYN_SECRET`. Use the same two values in the summarizer and the
-WhatsApp assistant, so one Radixyn account works in all of them:
-```bash
-sudo mkdir -p /srv/radixyn && sudo chown radixyn:radixyn /srv/radixyn   # shared accounts database lives here
-```
-If the tools run as different system users, give them one shared group with write access to `/srv/radixyn`.
+Fill in at least `RS_BASE_URL`, `RS_ADMIN_TOKEN`, `RS_DATA_DIR=/var/lib/radixyn-slides`, and the three shared
+settings `RADIXYN_MONGODB_URI`, `RADIXYN_ACCOUNTS_DB` (the accounts database name) and `RADIXYN_SECRET`. Use the same
+values in the summarizer and the WhatsApp assistant, so one Radixyn account works in all of them.
+
+The data is stored in MongoDB. Use either a local server (`mongodb://localhost:27017`, install MongoDB Community)
+or MongoDB Atlas (`mongodb+srv://user:password@cluster.mongodb.net/`). You can switch between them by changing
+only `RADIXYN_MONGODB_URI` (or `MONGODB_URI`, which takes priority for this tool). The slide maker's own
+collections go in the database `RS_MONGODB_DB` (default `radixyn_slides`).
 
 **AI key.** Leave `RS_AI_PROVIDER=mock` to try the app with no key (the text is a rough demo).
 For real decks, create an API key at platform.deepseek.com (it needs a small prepaid balance), then set
@@ -55,9 +56,7 @@ bigger to download.
 
 ## 4. Start it
 ```bash
-sudo cp deploy/radixyn-slides.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now radixyn-slides
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8080 --workers 1
 curl -s http://127.0.0.1:8080/api/health
 ```
 Keep `--workers 1`: limits and the job queue live in that one process. Two decks are built at the same time
@@ -67,8 +66,7 @@ Keep `--workers 1`: limits and the job queue live in that one process. Two decks
 Point a subdomain such as `slides.radixyn.com` at the server, then:
 ```bash
 sudo apt install -y nginx certbot python3-certbot-nginx
-sudo cp deploy/nginx-radixyn-slides.conf /etc/nginx/sites-available/radixyn-slides
-sudo ln -s /etc/nginx/sites-available/radixyn-slides /etc/nginx/sites-enabled/
+# add an nginx server block that proxies your domain to http://127.0.0.1:8080, then:
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d slides.radixyn.com
 ```
@@ -103,7 +101,7 @@ curl -X POST https://slides.radixyn.com/api/admin/plan -H "Authorization: Bearer
 Numbers for the month: `curl https://slides.radixyn.com/api/admin/stats -H "Authorization: Bearer $RS_ADMIN_TOKEN"`
 
 ## 7. Backups and upkeep
-- Back up `/var/lib/radixyn-slides` (decks) and `/srv/radixyn/accounts.db` (every account and plan) daily.
+- Back up `/var/lib/radixyn-slides` (decks) and the MongoDB databases `radixyn_slides` and `radixyn_accounts` (every account and plan; `mongodump` or Atlas backups) daily.
 - Old decks and uploaded files are kept until users delete them. To clear uploads older than 30 days:
   `find /var/lib/radixyn-slides/sources -mtime +30 -delete`
 - Logs: `journalctl -u radixyn-slides -f`
@@ -155,7 +153,8 @@ In the PPT-Maker folder, set these lines in `.env`, then start it:
 ```
 RS_BASE_URL=http://localhost:8080
 RS_DATA_DIR=data
-RADIXYN_ACCOUNTS_DB=data/accounts.db
+RADIXYN_MONGODB_URI=mongodb://localhost:27017   # or your Atlas URI
+RADIXYN_ACCOUNTS_DB=radixyn_accounts
 ```
 
 ```

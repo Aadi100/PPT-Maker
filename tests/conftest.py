@@ -44,7 +44,8 @@ def settings(tmp_path, monkeypatch):
     monkeypatch.setenv("RS_IMAGE_SOURCE", "none")
     monkeypatch.setenv("RS_PREVIEWS", "0")   # slide images need LibreOffice; one test turns them on
     monkeypatch.setenv("RADIXYN_SECRET", "test-secret")
-    monkeypatch.setenv("RADIXYN_ACCOUNTS_DB", str(tmp_path / "shared-accounts.db"))
+    monkeypatch.setenv("MONGODB_URI", f"mongomock://{tmp_path.name}")   # in-memory fake MongoDB, one per test
+    monkeypatch.setenv("RADIXYN_ACCOUNTS_DB", "test_accounts")
     monkeypatch.setenv("RS_ADMIN_TOKEN", "admin-test")
     monkeypatch.setenv("RADIXYN_PADDLE_WEBHOOK_SECRET", "pdl_ntfset_test")
     monkeypatch.setenv("RADIXYN_PADDLE_PRICE_PRO", "pri_pro")

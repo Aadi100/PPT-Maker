@@ -10,3 +10,5 @@ pypdfium2>=4.0
 pillow>=10.0
 cairosvg>=2.7
 lxml>=5.0
+pymongo>=4.7
+dnspython>=2.6   # needed for mongodb+srv:// (Atlas) URIs

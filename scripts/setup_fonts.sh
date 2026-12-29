@@ -10,6 +10,5 @@ else
 fi
 mkdir -p "$FONT_DIR" "$CONF_DIR"
 cp "$HERE"/app/assets/fonts/*.ttf "$FONT_DIR"/
-cp "$HERE"/deploy/60-radixyn-slides.conf "$CONF_DIR"/
 fc-cache -f >/dev/null
 echo "Fonts installed. Check: fc-match 'Urdu Typesetting' -> $(fc-match 'Urdu Typesetting')"

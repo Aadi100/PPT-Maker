@@ -30,7 +30,7 @@ from .designer import normalize
 from .export import ExportError, pdf_to_pngs, pptx_to_pdf
 from .generator import build_deck, insert_slide, make_outline, rewrite_slide, translate_deck
 from .jobs import Jobs
-from .llm import LLMError, Usage, get_provider
+from .llm import LLMError, get_provider
 from .quality import report as quality_report
 from .models import BrandKit, Deck, GenerateRequest, ImageRef, Language, Outline
 from .render_pptx import render_pptx
@@ -109,7 +109,7 @@ class Ctx:
     def __init__(self, settings: Settings):
         self.s = settings
         settings.data_dir.mkdir(parents=True, exist_ok=True)
-        self.db = DB(settings.db_path)
+        self.db = DB(settings.mongodb_uri, settings.mongodb_name)
         self.acc = Accounts(self.db, settings)
         self.billing = Billing(self.acc, settings)
         self.store = DeckStore(settings.decks_dir)
@@ -186,11 +186,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     def touch(deck_id: str) -> float:
         rev = now()
-        ctx.db.x("UPDATE decks SET updated_at=? WHERE id=?", (rev, deck_id))
+        ctx.db.update("decks", {"id": deck_id}, set={"updated_at": rev})
         return rev
 
     def owned_deck(deck_id: str, user: dict) -> dict:
-        row = ctx.db.one("SELECT * FROM decks WHERE id=?", (deck_id,))
+        row = ctx.db.one("decks", {"id": deck_id})
         if not row or row["user_id"] != user["id"] or not ctx.store.exists(deck_id):
             raise HTTPException(404, "Deck not found.")
         return row
@@ -269,15 +269,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         doc = extract(file.filename or "file", data, plan.max_source_pages)
         sid = uuid.uuid4().hex[:16]
         (ctx.sources_dir / f"{sid}.txt").write_text(doc.text, encoding="utf-8")
-        ctx.db.x("INSERT INTO sources (id, user_id, filename, chars, pages, created_at) VALUES (?,?,?,?,?,?)",
-                 (sid, user["id"], (file.filename or "")[:200], len(doc.text), doc.pages, now()))
+        ctx.db.insert("sources", {"id": sid, "user_id": user["id"], "filename": (file.filename or "")[:200],
+                                  "chars": len(doc.text), "pages": doc.pages, "created_at": now()})
         return {"source_id": sid, "filename": file.filename, "pages": doc.pages, "chars": len(doc.text),
                 "preview": doc.text[:400]}
 
     def source_text(sid: str | None, user: dict) -> str:
         if not sid:
             return ""
-        row = ctx.db.one("SELECT * FROM sources WHERE id=? AND user_id=?", (sid, user["id"]))
+        row = ctx.db.one("sources", {"id": sid, "user_id": user["id"]})
         if not row:
             raise HTTPException(404, "Uploaded file not found. Please upload it again.")
         return (ctx.sources_dir / f"{sid}.txt").read_text(encoding="utf-8")
@@ -323,9 +323,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         brand = BrandKit.model_validate_json(user["brand_json"]) if (plan.brand_kit and user.get("brand_json")) \
             else None
         t = now()
-        ctx.db.x("INSERT INTO decks (id, user_id, title, status, language, theme, created_at, updated_at) "
-                 "VALUES (?,?,?,?,?,?,?,?)", (deck_id, user["id"], (req.topic or "New deck")[:200], "working",
-                                              req.language, req.theme, t, t))
+        ctx.db.insert("decks", {"id": deck_id, "user_id": user["id"], "title": (req.topic or "New deck")[:200],
+                                "status": "working", "slides": 0, "language": req.language, "theme": req.theme,
+                                "created_at": t, "updated_at": t})
         ddir = ctx.store.dir(deck_id)
         ddir.mkdir(parents=True, exist_ok=True)
 
@@ -335,7 +335,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                          ddir, progress, deck_id, video_source=ctx.videos,
                                          max_videos=(1 if plan.watermark else ctx.s.max_videos) if plan.images else 0)
             except Exception:
-                ctx.db.x("UPDATE decks SET status='failed' WHERE id=?", (deck_id,))
+                ctx.db.update("decks", {"id": deck_id}, set={"status": "failed"})
                 # a failed deck doesn't use up the month's allowance
                 ctx.acc.uncount_deck(user)
                 raise
@@ -350,8 +350,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             (ddir / "built-with.txt").write_text(_v, encoding="utf-8")
             progress("Drawing slide previews", 0.94)
             draw_previews(deck_id)
-            ctx.db.x("UPDATE decks SET title=?, status='ready', slides=?, updated_at=? WHERE id=?",
-                     (deck.title[:200], len(deck.slides), now(), deck_id))
+            ctx.db.update("decks", {"id": deck_id}, set={"title": deck.title[:200], "status": "ready",
+                                                         "slides": len(deck.slides), "updated_at": now()})
 
         jid = ctx.jobs.submit(user["id"], "deck", work, deck_id)
         return {"job_id": jid, "deck_id": deck_id}
@@ -370,8 +370,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # ---------------- decks ----------------
     @app.get("/api/decks")
     def list_decks(user: dict = Depends(current_user)):
-        return ctx.db.all("SELECT id, title, status, slides, language, theme, created_at, updated_at FROM decks "
-                          "WHERE user_id=? AND status<>'failed' ORDER BY updated_at DESC LIMIT 100", (user["id"],))
+        return ctx.db.all("decks", {"user_id": user["id"], "status": {"$ne": "failed"}}, sort=[("updated_at", -1)],
+                          limit=100, fields=["id", "title", "status", "slides", "language", "theme", "created_at",
+                                             "updated_at"])
 
     @app.get("/api/decks/{deck_id}")
     def get_deck(deck_id: str, user: dict = Depends(current_user)):
@@ -405,8 +406,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ctx.store.checkpoint(deck_id, "edit", min_gap=600)
         ctx.store.save(deck)
         rev = now()
-        ctx.db.x("UPDATE decks SET title=?, slides=?, theme=?, updated_at=? WHERE id=?",
-                 (deck.title[:200], len(deck.slides), deck.theme, rev, deck_id))
+        ctx.db.update("decks", {"id": deck_id}, set={"title": deck.title[:200], "slides": len(deck.slides),
+                                                     "theme": deck.theme, "updated_at": rev})
         return deck.model_dump() | {"rev": rev}
 
     @app.get("/api/decks/{deck_id}/versions")
@@ -438,16 +439,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ctx.store.checkpoint(deck_id, "before_restore")
             ctx.store.save(old)
         rev = now()
-        ctx.db.x("UPDATE decks SET title=?, slides=?, theme=?, updated_at=? WHERE id=?",
-                 (old.title[:200], len(old.slides), old.theme, rev, deck_id))
+        ctx.db.update("decks", {"id": deck_id}, set={"title": old.title[:200], "slides": len(old.slides),
+                                                     "theme": old.theme, "updated_at": rev})
         return old.model_dump() | {"rev": rev}
 
     @app.delete("/api/decks/{deck_id}")
     def delete_deck(deck_id: str, user: dict = Depends(current_user)):
         owned_deck(deck_id, user)
         ctx.store.delete(deck_id)
-        ctx.db.x("DELETE FROM decks WHERE id=?", (deck_id,))
-        ctx.db.x("UPDATE shares SET revoked=1 WHERE deck_id=?", (deck_id,))
+        ctx.db.delete("decks", {"id": deck_id})
+        ctx.db.update("shares", {"deck_id": deck_id}, set={"revoked": 1}, many=True)
         return {"ok": True}
 
 
@@ -480,7 +481,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ctx.store.checkpoint(deck_id, "ai_insert")
         deck.slides.insert(after + 1, new)
         ctx.store.save(deck)
-        ctx.db.x("UPDATE decks SET slides=? WHERE id=?", (len(deck.slides), deck_id))
+        ctx.db.update("decks", {"id": deck_id}, set={"slides": len(deck.slides)})
         return {"index": after + 1, "slide": new.model_dump(), "rev": touch(deck_id)}
 
     @app.get("/api/decks/{deck_id}/quality")
@@ -500,9 +501,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ctx.acc.count_deck(user, ip)
         new_id = uuid.uuid4().hex[:12]
         t = now()
-        ctx.db.x("INSERT INTO decks (id, user_id, title, status, language, theme, created_at, updated_at) "
-                 "VALUES (?,?,?,?,?,?,?,?)", (new_id, user["id"], row["title"], "working", body.language,
-                                              src.theme, t, t))
+        ctx.db.insert("decks", {"id": new_id, "user_id": user["id"], "title": row["title"], "status": "working",
+                                "slides": 0, "language": body.language, "theme": src.theme, "created_at": t,
+                                "updated_at": t})
         ndir = ctx.store.dir(new_id)
         ndir.mkdir(parents=True, exist_ok=True)
 
@@ -511,7 +512,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 deck, usage = translate_deck(src, body.language, ctx.provider, progress)
             except Exception:
-                ctx.db.x("UPDATE decks SET status='failed' WHERE id=?", (new_id,))
+                ctx.db.update("decks", {"id": new_id}, set={"status": "failed"})
                 ctx.acc.uncount_deck(user)
                 raise
             for sl in deck.slides:
@@ -534,8 +535,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             from . import __version__ as _v
             (ndir / "built-with.txt").write_text(_v, encoding="utf-8")
             draw_previews(new_id)
-            ctx.db.x("UPDATE decks SET title=?, status='ready', slides=?, updated_at=? WHERE id=?",
-                     (deck.title[:200], len(deck.slides), now(), new_id))
+            ctx.db.update("decks", {"id": new_id}, set={"title": deck.title[:200], "status": "ready",
+                                                        "slides": len(deck.slides), "updated_at": now()})
 
         return {"job_id": ctx.jobs.submit(user["id"], "translate", work, new_id), "deck_id": new_id}
 
@@ -764,7 +765,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # ---------------- share links (view in a browser, no account needed) ----------------
     def share_row(deck_id: str) -> dict | None:
-        return ctx.db.one("SELECT * FROM shares WHERE deck_id=? AND revoked=0 ORDER BY created_at DESC", (deck_id,))
+        return ctx.db.one("shares", {"deck_id": deck_id, "revoked": 0}, sort=[("created_at", -1)])
 
     def share_out(row: dict | None) -> dict:
         if not row:
@@ -784,22 +785,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, "The deck is not ready yet.")
         existing = share_row(deck_id)
         if existing:
-            ctx.db.x("UPDATE shares SET allow_download=? WHERE token=?", (int(body.allow_download), existing["token"]))
+            ctx.db.update("shares", {"token": existing["token"]}, set={"allow_download": int(body.allow_download)})
         else:
             import secrets as _sec
-            ctx.db.x("INSERT INTO shares (token, deck_id, user_id, allow_download, created_at) VALUES (?,?,?,?,?)",
-                     (_sec.token_urlsafe(16), deck_id, user["id"], int(body.allow_download), now()))
+            ctx.db.insert("shares", {"token": _sec.token_urlsafe(16), "deck_id": deck_id, "user_id": user["id"],
+                                     "allow_download": int(body.allow_download), "views": 0, "revoked": 0,
+                                     "created_at": now()})
         return share_out(share_row(deck_id))
 
     @app.delete("/api/decks/{deck_id}/share")
     def share_stop(deck_id: str, user: dict = Depends(current_user)):
         owned_deck(deck_id, user)
-        ctx.db.x("UPDATE shares SET revoked=1 WHERE deck_id=?", (deck_id,))
+        ctx.db.update("shares", {"deck_id": deck_id}, set={"revoked": 1}, many=True)
         return {"shared": False}
 
     def public_share(token: str) -> tuple[dict, dict]:
-        sh = ctx.db.one("SELECT * FROM shares WHERE token=? AND revoked=0", (token,))
-        deck = ctx.db.one("SELECT * FROM decks WHERE id=?", (sh["deck_id"],)) if sh else None
+        sh = ctx.db.one("shares", {"token": token, "revoked": 0})
+        deck = ctx.db.one("decks", {"id": sh["deck_id"]}) if sh else None
         if not sh or not deck or deck["status"] != "ready" or not ctx.store.exists(deck["id"]):
             raise HTTPException(404, "This link doesn't work any more. Ask the owner for a new one.")
         return sh, deck
@@ -808,7 +810,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def share_info(token: str, request: Request):
         sh, deck = public_share(token)
         limit_rate("view:" + client_ip(request), 120, 60)
-        ctx.db.x("UPDATE shares SET views=views+1 WHERE token=?", (token,))
+        ctx.db.update("shares", {"token": token}, inc={"views": 1})
         d = ctx.store.load(deck["id"])
         return {"title": d.title, "slides": len(d.slides), "language": d.language, "rev": deck["updated_at"],
                 "allow_download": bool(sh["allow_download"]), "notes": [s.notes for s in d.slides],
@@ -934,11 +936,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(401, "Admin token needed.")
         sh = ctx.acc.shared.db
         from .shared.accounts import period
-        return {"accounts": sh.one("SELECT COUNT(*) n FROM users")["n"],
-                "paid": sh.all("SELECT plan, COUNT(*) n FROM users WHERE plan<>'free' GROUP BY plan"),
-                "slides_this_month": sh.all("SELECT metric, SUM(amount) total FROM usage WHERE tool='slides' "
-                                            "AND period=? GROUP BY metric", (period(),)),
-                "decks_total": ctx.db.one("SELECT COUNT(*) n FROM decks WHERE status='ready'")["n"]}
+        def grouped(coll, match, key, total=None):
+            grp = {"_id": "$" + key, "n": {"$sum": 1}} if not total else {"_id": "$" + key, "total": {"$sum": "$" + total}}
+            return list(sh.c(coll).aggregate([{"$match": match}, {"$group": grp}]))
+        return {"accounts": sh.count("users"),
+                "paid": [{"plan": r["_id"], "n": r["n"]} for r in grouped("users", {"plan": {"$ne": "free"}}, "plan")],
+                "slides_this_month": [{"metric": r["_id"], "total": r["total"]} for r in
+                                      grouped("usage", {"tool": "slides", "period": period()}, "metric", "amount")],
+                "decks_total": ctx.db.count("decks", {"status": "ready"})}
 
     # ---------------- misc ----------------
     @app.get("/api/themes")
